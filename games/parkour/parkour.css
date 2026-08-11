@@ -1,0 +1,167 @@
+/* ============================================================
+   parkour.css - 果冻糖果大冒险（Q版马里奥横版闯关）
+   HUD 左上极简；触屏按键两侧；结算/失败面板居中
+   ============================================================ */
+html, body { height: 100%; overflow: hidden; }
+/* 关键修复：避免作者样式的 display 覆盖 hidden 属性（否则结算/失败面板加载时可见） */
+[hidden] { display: none !important; }
+#gameCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #eaf6ff;
+  touch-action: none;
+}
+
+.park-hud {
+  position: fixed;
+  left: 14px;
+  top: 64px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.hud-block {
+  background: rgba(255,255,255,0.92);
+  border: 1.5px solid #1a1a1a;
+  border-radius: 4px;
+  padding: 7px 10px;
+  box-shadow: 2px 3px 0 rgba(26,26,26,0.12);
+  font-weight: 700;
+  color: #1a1a1a;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+.hud-block.lives { color: #e74c8b; letter-spacing: 2px; }
+.hud-block.beans { color: #e0a800; }
+.hud-block.buff { font-size: 0.82rem; color: #9b59b6; letter-spacing: 0.5px; }
+
+/* 小节横幅 */
+.section-banner {
+  position: fixed;
+  top: 32%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  background: rgba(255,255,255,0.94);
+  border: 2px solid #1a1a1a;
+  border-radius: 10px;
+  padding: 12px 26px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #1a1a1a;
+  box-shadow: 3px 4px 0 rgba(26,26,26,0.14);
+  pointer-events: none;
+  animation: banner-pop 0.35s ease-out;
+}
+@keyframes banner-pop {
+  from { opacity: 0; transform: translateX(-50%) scale(0.82); }
+  to   { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+/* 房间淡入淡出 */
+.room-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #fff;
+  pointer-events: none;
+}
+
+/* 触屏按键 */
+.touch-controls {
+  position: fixed;
+  left: 0; right: 0; bottom: 14px;
+  z-index: 12;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 14px;
+  pointer-events: none;
+}
+.tc-left, .tc-right { pointer-events: auto; }
+.joystick {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  background: rgba(255,255,255,0.5);
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  touch-action: none;
+}
+.joy-base {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 54px; height: 54px;
+  transform: translate(-50%, -50%);
+  background: rgba(26,26,26,0.08);
+  border: 1.5px solid rgba(26,26,26,0.35);
+  border-radius: 50%;
+}
+.joy-knob {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 34px; height: 34px;
+  transform: translate(-50%, -50%);
+  background: rgba(255,214,106,0.9);
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  box-shadow: 1px 2px 0 rgba(26,26,26,0.18);
+}
+.tc-right { display: flex; flex-direction: column; gap: 8px; }
+.tc-row { display: flex; gap: 8px; justify-content: flex-end; }
+.tc-btn {
+  width: 66px;
+  height: 66px;
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.85);
+  font-weight: 800;
+  font-size: 1rem;
+  color: #1a1a1a;
+  box-shadow: 2px 3px 0 rgba(26,26,26,0.18);
+  touch-action: none;
+  user-select: none;
+}
+.tc-btn.small { width: 56px; height: 56px; font-size: 0.82rem; }
+.tc-btn:active { transform: translateY(2px); box-shadow: 1px 1px 0 rgba(26,26,26,0.18); }
+
+/* 结算 / 失败面板 */
+.settle-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(26,26,26,0.35);
+}
+.settle-panel {
+  min-width: 280px;
+  background: #fff;
+  border: 2px solid #1a1a1a;
+  border-radius: 12px;
+  padding: 22px 26px;
+  box-shadow: 4px 5px 0 rgba(26,26,26,0.16);
+  text-align: center;
+}
+.settle-panel h3 { margin: 0 0 14px; font-size: 1.2rem; }
+.settle-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 6px 4px;
+  font-weight: 700;
+  border-bottom: 1px dashed rgba(26,26,26,0.18);
+}
+.settle-row.small { font-size: 0.85rem; color: #9b59b6; border: none; justify-content: center; }
+.settle-row b { color: #e0a800; }
+.settle-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}

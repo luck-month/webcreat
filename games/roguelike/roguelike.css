@@ -1,0 +1,249 @@
+/* ============================================================
+   roguelike.css - 糖果屋肉鸽：以撒式地图生成 + 房间流转
+   设计色：背景 #faf8f5 / 主线 #1a1a1a / 蓝 #4a90e2 / 粉 #ffb6c1
+   ============================================================ */
+html, body { height: 100%; overflow: hidden; }
+
+#gameCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #faf8f5;
+  touch-action: none;
+}
+
+/* ---------- 角色 SVG ---------- */
+.rog-player-wrap {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 5;
+  pointer-events: none;
+  visibility: hidden;
+  will-change: transform;
+}
+.rog-player-svg {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  margin-top: -24px;
+  filter: drop-shadow(0 2px 2px rgba(26,26,26,0.16));
+}
+.rog-player-wrap.hurt .rog-player-svg {
+  filter: drop-shadow(0 0 8px rgba(255,60,60,0.95)) drop-shadow(0 0 14px rgba(255,60,60,0.55));
+}
+.rog-player-wrap.hurt-white .rog-player-svg {
+  filter: brightness(3.2) saturate(0) drop-shadow(0 0 8px rgba(255,255,255,0.9));
+}
+.rog-player-wrap.invuln-gray .rog-player-svg {
+  filter: grayscale(0.75) brightness(0.85);
+  opacity: 0.45;
+}
+
+/* ---------- 左上角小地图 ---------- */
+.rog-minimap {
+  position: fixed;
+  left: 12px;
+  top: 58px;
+  z-index: 20;
+  background: #fff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 4px;
+  padding: 6px;
+  box-shadow: 2px 3px 0 rgba(26,26,26,0.14);
+  pointer-events: none;
+  max-width: fit-content;
+}
+.rog-minimap svg { display: block; }
+.rog-minimap .m-explored .m-bg { fill: #fff; stroke: #1a1a1a; stroke-width: 2.5; }
+.rog-minimap .m-outline .m-bg { fill: none; stroke: #b9b4ae; stroke-width: 1; stroke-dasharray: 2 2; }
+.rog-minimap .m-cur .m-bg { fill: #4a90e2; stroke: #4a90e2; stroke-width: 2; }
+.rog-minimap .m-icon {
+  fill: none;
+  stroke: #1a1a1a;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.rog-minimap .m-icon.m-solid { fill: #b9b4ae; }
+.rog-minimap .m-icon.m-plain { fill: #fff; }
+.rog-minimap .m-cur .m-icon { stroke: #fff; }
+.rog-minimap .m-cur .m-icon.m-solid { fill: #fff; }
+
+/* ---------- HUD ---------- */
+.rog-hud {
+  position: fixed;
+  right: 14px;
+  top: 64px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.hud-block {
+  background: #fff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  box-shadow: 2px 3px 0 rgba(26,26,26,0.12);
+}
+.hud-block.hearts { color: #ff6f91; letter-spacing: 2px; font-size: 0.95rem; }
+.hud-block.hearts.flash { animation: heartsFlash 0.32s var(--ease); }
+.hud-block.hearts .rh { width: 20px; height: 20px; margin: 0 1px; vertical-align: middle; }
+@keyframes heartsFlash {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.hud-block.small { font-size: 0.75rem; color: #7a746c; }
+.rog-restart { pointer-events: auto; margin-top: 2px; }
+
+/* 右下角规则按钮 */
+.rog-rules {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 40;
+  pointer-events: auto;
+}
+
+/* ---------- 道具悬浮提示 ---------- */
+.rog-itemtip {
+  position: fixed;
+  z-index: 25;
+  background: #fff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  box-shadow: 2px 3px 0 rgba(26,26,26,0.14);
+  pointer-events: none;
+  max-width: 170px;
+}
+.rog-itemtip b { color: #1a1a1a; }
+.rog-itemtip i { color: #9b59b6; font-style: normal; font-weight: 700; }
+.rog-itemtip[hidden] { display: none; }
+
+/* ---------- 左下角道具信息栏 ---------- */
+.rog-itembar {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.item-cell {
+  width: 30px;
+  height: 30px;
+  background: #fff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 4px;
+  box-shadow: 1px 2px 0 rgba(26,26,26,0.14);
+  cursor: pointer;
+}
+.item-cell canvas { display: block; }
+.item-cell.rarity-common { border-color: #9a9a9a; }
+.item-cell.rarity-rare { border-color: #4a90e2; }
+.item-cell.rarity-epic { border-color: #9b59b6; }
+.item-cell.rarity-legendary { border-color: #e0a800; }
+
+/* ---------- 角色常驻装饰 ---------- */
+.rog-player-wrap .deco { position: absolute; left: 0; top: 0; pointer-events: none; }
+.deco-ring { border: 1.5px solid; border-radius: 50%; transform: translate(-50%, -50%); }
+.deco-orb { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #1a1a1a; }
+.deco-orb.star { width: 10px; height: 10px; }
+.deco-head { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #1a1a1a; }
+.rog-player-wrap.glow .rog-player-svg {
+  filter: drop-shadow(0 0 6px rgba(74,224,224,0.7)) drop-shadow(0 2px 2px rgba(26,26,26,0.16));
+}
+
+/* ---------- 移动端虚拟按键 ---------- */
+.rog-touch {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 18px calc(14px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+body.touch-mode .rog-touch { display: flex; }
+.touch-cluster { pointer-events: auto; }
+.t-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  grid-template-rows: repeat(3, 52px);
+  gap: 6px;
+}
+.t-btn {
+  border: 1.5px solid #1a1a1a;
+  background: rgba(255,255,255,0.9);
+  border-radius: 8px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #1a1a1a;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 1px 2px 0 rgba(26,26,26,0.18);
+}
+.t-btn:active { background: #ffb6c1; transform: translateY(1px); box-shadow: none; }
+
+/* ---------- 房间切换效果 ---------- */
+.room-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #fff;
+  pointer-events: none;
+  animation: roomFlash 0.7s var(--ease) forwards;
+}
+@keyframes roomFlash {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+.room-banner {
+  position: fixed;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border: 2px solid #1a1a1a;
+  border-radius: 5px;
+  padding: 12px 24px;
+  font-size: 1.1rem;
+  font-weight: 800;
+  z-index: 21;
+  animation: roomBanner 1.6s var(--ease) forwards;
+  pointer-events: none;
+}
+@keyframes roomBanner {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---------- 小屏适配 ---------- */
+@media (max-width: 560px) {
+  .rog-minimap { left: 10px; top: 54px; padding: 4px; }
+  .rog-hud { right: 10px; top: 60px; gap: 4px; }
+  .hud-block { padding: 4px 8px; font-size: 0.78rem; }
+  .hud-block.small { font-size: 0.7rem; }
+  .t-grid { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); }
+}

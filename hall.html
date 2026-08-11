@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>游戏世界走廊</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/hall.css">
+</head>
+<body>
+  <div class="hall" id="hall">
+    <!-- 地面透视线（SVG） -->
+    <svg class="corridor-floor" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <path d="M0 100 L50 38 L100 100 Z" stroke="#1a1a1a" stroke-width="1.2" fill="#f1ede7" />
+      <path d="M12 100 L50 44 L88 100" stroke="#1a1a1a" stroke-width="1" fill="none" />
+      <path d="M24 100 L50 52 L76 100" stroke="#1a1a1a" stroke-width="1" fill="none" />
+      <path d="M36 100 L50 62 L64 100" stroke="#1a1a1a" stroke-width="1" fill="none" />
+    </svg>
+
+    <!-- 远景背景装饰：糖果、小花、柔光圆点 -->
+    <div class="bg-decor" aria-hidden="true">
+      <span class="decor-glow glow-1"></span>
+      <span class="decor-glow glow-2"></span>
+      <span class="decor-glow glow-3"></span>
+      <span class="decor-glow glow-4"></span>
+
+      <svg class="decor-candy candy-1" viewBox="0 0 100 100" fill="none">
+        <path d="M50 74 L50 96" stroke="#e89bb1" stroke-width="6" stroke-linecap="round" />
+        <circle cx="50" cy="48" r="28" fill="#fff" stroke="#f3a8bd" stroke-width="3" />
+        <path d="M50 48 a7 7 0 0 1 7 7 a14 14 0 0 1 -14 14 a21 21 0 0 1 -14 -14 a28 28 0 0 1 21 -21"
+              stroke="#f7c6d4" stroke-width="3" stroke-linecap="round" />
+      </svg>
+
+      <svg class="decor-candy candy-2" viewBox="0 0 100 100" fill="none">
+        <circle cx="50" cy="50" r="26" fill="#fff" stroke="#b58fd0" stroke-width="3" />
+        <path d="M40 34 L60 66" stroke="#d8c2ea" stroke-width="3" stroke-linecap="round" />
+        <path d="M60 34 L40 66" stroke="#d8c2ea" stroke-width="3" stroke-linecap="round" />
+      </svg>
+
+      <svg class="decor-candy candy-3" viewBox="0 0 100 100" fill="none">
+        <path d="M50 72 L50 94" stroke="#e89bb1" stroke-width="5" stroke-linecap="round" />
+        <circle cx="50" cy="46" r="24" fill="#fff" stroke="#f3a8bd" stroke-width="2.5" />
+        <path d="M50 46 a6 6 0 0 1 6 6 a12 12 0 0 1 -12 12 a18 18 0 0 1 -12 -12"
+              stroke="#f7c6d4" stroke-width="2.5" stroke-linecap="round" />
+      </svg>
+
+      <svg class="decor-flower flower-1" viewBox="0 0 100 100" fill="none">
+        <circle cx="50" cy="30" r="13" fill="#fff" stroke="#f3a8bd" stroke-width="2.5" />
+        <circle cx="50" cy="30" r="13" fill="#fff" stroke="#f3a8bd" stroke-width="2.5" transform="rotate(72 50 50)" />
+        <circle cx="50" cy="30" r="13" fill="#fff" stroke="#f3a8bd" stroke-width="2.5" transform="rotate(144 50 50)" />
+        <circle cx="50" cy="30" r="13" fill="#fff" stroke="#f3a8bd" stroke-width="2.5" transform="rotate(216 50 50)" />
+        <circle cx="50" cy="30" r="13" fill="#fff" stroke="#f3a8bd" stroke-width="2.5" transform="rotate(288 50 50)" />
+        <circle cx="50" cy="50" r="7" fill="#ffe3a9" stroke="#e8b86d" stroke-width="2" />
+      </svg>
+
+      <svg class="decor-flower flower-2" viewBox="0 0 100 100" fill="none">
+        <circle cx="50" cy="30" r="11" fill="#fff" stroke="#c39bd3" stroke-width="2.5" />
+        <circle cx="50" cy="30" r="11" fill="#fff" stroke="#c39bd3" stroke-width="2.5" transform="rotate(72 50 50)" />
+        <circle cx="50" cy="30" r="11" fill="#fff" stroke="#c39bd3" stroke-width="2.5" transform="rotate(144 50 50)" />
+        <circle cx="50" cy="30" r="11" fill="#fff" stroke="#c39bd3" stroke-width="2.5" transform="rotate(216 50 50)" />
+        <circle cx="50" cy="30" r="11" fill="#fff" stroke="#c39bd3" stroke-width="2.5" transform="rotate(288 50 50)" />
+        <circle cx="50" cy="50" r="6" fill="#ffd9e4" stroke="#f3a8bd" stroke-width="2" />
+      </svg>
+
+      <svg class="decor-flower flower-3" viewBox="0 0 100 100" fill="none">
+        <circle cx="50" cy="30" r="9" fill="#fff" stroke="#8fb7e8" stroke-width="2.5" />
+        <circle cx="50" cy="30" r="9" fill="#fff" stroke="#8fb7e8" stroke-width="2.5" transform="rotate(72 50 50)" />
+        <circle cx="50" cy="30" r="9" fill="#fff" stroke="#8fb7e8" stroke-width="2.5" transform="rotate(144 50 50)" />
+        <circle cx="50" cy="30" r="9" fill="#fff" stroke="#8fb7e8" stroke-width="2.5" transform="rotate(216 50 50)" />
+        <circle cx="50" cy="30" r="9" fill="#fff" stroke="#8fb7e8" stroke-width="2.5" transform="rotate(288 50 50)" />
+        <circle cx="50" cy="50" r="5.5" fill="#ffe3a9" stroke="#e8b86d" stroke-width="2" />
+      </svg>
+    </div>
+
+    <!-- 顶部碎片栏（8 格） -->
+    <div class="fragment-bar" id="fragmentBar">
+      <div class="fragment-bar-title">封印碎片</div>
+      <div class="fragment-slots" id="fragmentSlots"></div>
+    </div>
+
+    <!-- 透视走廊 -->
+    <div class="corridor" id="corridor">
+      <!-- 两侧的门列 + 尽头的第 9 扇门（JS 生成） -->
+      <div class="door-col left" id="doorColLeft"></div>
+      <div class="door-col right" id="doorColRight"></div>
+      <div class="door-col final" id="doorColFinal"></div>
+    </div>
+
+    <!-- 左下角史莱姆向导 -->
+    <button class="guide" id="guideBtn" aria-label="史莱姆向导">
+      <svg viewBox="0 0 100 100" fill="none">
+        <path d="M50 12 C27 12 16 30 16 48 C16 68 30 84 50 84 C70 84 84 68 84 48 C84 30 73 12 50 12 Z"
+              fill="#4a90e233" stroke="#4a90e2" stroke-width="3.5" stroke-linejoin="round" />
+        <ellipse cx="38" cy="44" rx="5" ry="6.5" fill="#1a1a1a" />
+        <ellipse cx="62" cy="44" rx="5" ry="6.5" fill="#1a1a1a" />
+        <path d="M40 62 Q50 70 60 62" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round" fill="none" />
+      </svg>
+    </button>
+
+    <!-- 右下角重置按钮 -->
+    <button class="gc-reset" id="resetBtn" aria-label="重置游戏">重置</button>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/hall.js"></script>
+</body>
+</html>

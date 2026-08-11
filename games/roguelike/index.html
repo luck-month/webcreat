@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>糖果屋肉鸽</title>
+  <link rel="stylesheet" href="../../css/common.css">
+  <link rel="stylesheet" href="roguelike.css">
+</head>
+<body>
+  <!-- 游戏场景 Canvas：地板 / 墙 / 门 / 洞口 / 宝箱 / 子弹 / 粒子 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 角色 SVG（绝对定位叠加在 Canvas 上） -->
+  <div class="rog-player-wrap" id="playerWrap" aria-hidden="true">
+    <svg class="rog-player-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- 圆形蓝色史莱姆：半透明果冻质感 + 1.5px 黑描边 + 极简黑点眼睛，无脚部 -->
+      <circle cx="50" cy="50" r="40" fill="rgba(74,144,226,0.45)" stroke="#1a1a1a" stroke-width="1.5"/>
+      <circle class="jelly-layer" cx="50" cy="50" r="40" fill="rgba(255,182,193,0.30)" stroke="none" style="display:none"/>
+      <circle cx="38" cy="44" r="4" fill="#1a1a1a"/>
+      <circle cx="62" cy="44" r="4" fill="#1a1a1a"/>
+      <path d="M40 64 Q50 72 60 64" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+      <polygon class="hat-layer" points="32,16 42,0 54,16" fill="none" stroke="#ff6f91" stroke-width="2" style="display:none"/>
+    </svg>
+  </div>
+
+  <!-- 道具悬浮提示 -->
+  <div class="rog-itemtip" id="itemTip" hidden></div>
+
+  <!-- 左上角小地图 -->
+  <div class="rog-minimap" id="minimap" aria-hidden="true"></div>
+
+  <!-- 右上角 HUD -->
+  <div class="rog-hud">
+    <div class="hud-block" id="floorEl">第 1 层 / 5</div>
+    <div class="hud-block" id="roomEl">起始房</div>
+    <div class="hud-block hearts" id="heartsEl">♥♥♥</div>
+    <div class="hud-block small" id="coinsEl">金币：0</div>
+    <button class="gc-btn small rog-restart" id="restartBtn">重新开始</button>
+  </div>
+
+  <!-- 左下角道具信息栏 -->
+  <div class="rog-itembar" id="itemBar"></div>
+
+  <!-- 移动端虚拟按键（触屏设备显示） -->
+  <div class="rog-touch" id="touchPad">
+    <div class="touch-cluster touch-move">
+      <div class="t-grid">
+        <span></span>
+        <button class="t-btn" data-code="KeyW" aria-label="上">▲</button>
+        <span></span>
+        <button class="t-btn" data-code="KeyA" aria-label="左">◀</button>
+        <button class="t-btn" data-code="KeyS" aria-label="下">▼</button>
+        <button class="t-btn" data-code="KeyD" aria-label="右">▶</button>
+      </div>
+    </div>
+    <div class="touch-cluster touch-fire">
+      <div class="t-grid">
+        <span></span>
+        <button class="t-btn" data-code="ArrowUp" aria-label="上射击">▲</button>
+        <span></span>
+        <button class="t-btn" data-code="ArrowLeft" aria-label="左射击">◀</button>
+        <button class="t-btn" data-code="ArrowDown" aria-label="下射击">▼</button>
+        <button class="t-btn" data-code="ArrowRight" aria-label="右射击">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右下角规则按钮 -->
+  <button class="gc-btn rog-rules" id="rulesBtn">规则</button>
+
+  <script src="../../js/common.js"></script>
+  <script src="roguelike.js"></script>
+</body>
+</html>

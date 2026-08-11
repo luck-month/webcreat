@@ -1,0 +1,1920 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>史莱姆节奏派对</title>
+  <link rel="stylesheet" href="../../css/common.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #faf8f5; overflow: hidden; color: #1a1a1a; }
+    canvas { display: block; }
+    .hidden { display: none !important; }
+
+    /* ===== 结算弹窗（失败 / 胜利）===== */
+    #gameOverOverlay, #victoryOverlay {
+      display: none;
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(250, 248, 245, 0.55);
+      z-index: 100;
+      justify-content: center; align-items: center;
+      animation: overlayIn 0.3s ease-out;
+    }
+    @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+    #gameOverBox, #victoryBox {
+      text-align: center;
+      padding: 32px 40px;
+      background: #fff;
+      border: 2px solid #1a1a1a;
+      border-radius: 8px;
+      box-shadow: 4px 6px 0 rgba(26, 26, 26, 0.16);
+      min-width: 300px;
+      animation: boxIn 0.35s ease-out;
+    }
+    @keyframes boxIn { from { transform: scale(0.85) translateY(16px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+    #gameOverBox h1 { font-size: 30px; color: #c0392b; margin-bottom: 8px; letter-spacing: 3px; }
+    #gameOverBox p { font-size: 15px; color: #777; margin-bottom: 22px; }
+    #gameOverBtns { display: flex; gap: 12px; justify-content: center; }
+    #victoryBox h1 { font-size: 30px; color: #4a90e2; margin-bottom: 8px; letter-spacing: 3px; }
+    #victoryBox p { font-size: 15px; color: #555; margin: 4px 0; }
+    #victoryStats { font-size: 13px; color: #9a9a9a; margin-bottom: 16px; }
+    #victoryStars { margin: 10px 0 6px; display: flex; justify-content: center; gap: 10px; }
+    #victoryStars .star { font-size: 30px; color: #d9d4cc; transition: color 0.3s; }
+    #victoryStars .star.lit { color: #e0a800; }
+    #victoryBtns { display: flex; gap: 12px; justify-content: center; margin-top: 14px; }
+    #gameOverBtns button, #victoryBtns button {
+      font-family: inherit; cursor: pointer;
+      background: #fff; color: #1a1a1a;
+      border: 1.5px solid #1a1a1a; border-radius: 4px;
+      padding: 8px 22px; font-size: 15px; font-weight: 600;
+      transition: background 0.18s, color 0.18s;
+    }
+    #gameOverBtns button:hover, #victoryBtns button:hover { background: #4a90e2; color: #fff; }
+
+    /* ===== 顶部曲名 / 距离 UI（避开全局音乐按钮）===== */
+    #distanceUI {
+      position: fixed; top: 70px; right: 16px; text-align: right;
+      z-index: 50; pointer-events: none; font-family: inherit;
+    }
+    #distCurrent { font-size: 30px; font-weight: 800; color: #1a1a1a; line-height: 1.1; }
+    #distCurrent .unit { font-size: 16px; color: #9a9a9a; margin-left: 3px; }
+    #distTarget { font-size: 13px; color: #9a9a9a; margin-top: 4px; }
+    #levelName { font-size: 16px; font-weight: 700; color: #4a90e2; margin-bottom: 2px; }
+
+    /* ===== 连击 UI ===== */
+    #comboUI {
+      position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+      text-align: center; z-index: 50; pointer-events: none;
+      opacity: 0; transition: opacity 0.3s ease-out;
+    }
+    #comboUI.visible { opacity: 1; }
+    #comboWord { font-size: 26px; font-weight: 800; color: #4a90e2; letter-spacing: 2px; transition: transform 0.15s; }
+    #comboWord.pop { animation: comboPop 0.3s ease-out; }
+    @keyframes comboPop { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
+    #comboCount { font-size: 18px; font-weight: 700; color: #1a1a1a; }
+    #comboCount.bump { animation: comboBump 0.25s ease-out; }
+    @keyframes comboBump { 0% { transform: scale(1); } 40% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+    /* ===== 关卡播报 ===== */
+    #levelAnnounce {
+      position: fixed; top: 42%; left: 50%; transform: translate(-50%, -50%);
+      text-align: center; z-index: 60; pointer-events: none; opacity: 0;
+    }
+    #levelAnnounce.show { animation: levelFlash 2.5s ease-out forwards; }
+    @keyframes levelFlash {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+      15% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+      70% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+    }
+    #levelAnnounce .level-num { font-size: 14px; font-weight: 600; color: #9a9a9a; letter-spacing: 4px; }
+    #levelAnnounce .level-title { font-size: 40px; font-weight: 900; color: #4a90e2; letter-spacing: 3px; margin-top: 4px; }
+    #levelAnnounce .level-sub { font-size: 14px; color: #9a9a9a; margin-top: 8px; }
+
+    /* ===== 守关 NPC：节拍DJ ===== */
+    .dj-wrap {
+      position: fixed; right: 12px; top: 104px; z-index: 90;
+      display: flex; flex-direction: column; align-items: center; pointer-events: none;
+    }
+    .dj-svg { width: 96px; height: auto; animation: djBob 1.666s ease-in-out infinite; transform-origin: 50% 100%; }
+    @keyframes djBob {
+      0%, 100% { transform: rotate(-1.5deg) translateY(0); }
+      50% { transform: rotate(1.5deg) translateY(-4px); }
+    }
+    .dj-bubble {
+      position: relative; background: #fff; border: 2px solid #1a1a1a; border-radius: 6px;
+      padding: 8px 12px 9px; max-width: 210px; margin-bottom: 8px;
+      font-size: 13px; font-weight: 600; line-height: 1.55;
+      opacity: 0; transform: translateY(6px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: auto; cursor: pointer;
+      box-shadow: 2px 3px 0 rgba(26, 26, 26, 0.12);
+    }
+    .dj-bubble.show { opacity: 1; transform: translateY(0); }
+    .dj-bubble-text { white-space: pre-wrap; word-break: break-word; }
+    .dj-bubble-tail {
+      position: absolute; bottom: -8px; left: 50%; width: 12px; height: 12px;
+      background: #fff; border-left: 2px solid #1a1a1a; border-bottom: 2px solid #1a1a1a;
+      transform: translateX(-50%) rotate(-45deg);
+    }
+    /* 开始按钮（入场对话后显示） */
+    .start-gate {
+      position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%);
+      z-index: 95; text-align: center;
+    }
+    .start-btn { font-size: 18px; padding: 10px 36px; letter-spacing: 4px; }
+
+    @media (max-width: 560px) {
+      .dj-wrap { right: 6px; top: 96px; }
+      .dj-svg { width: 74px; }
+      .dj-bubble { max-width: 148px; font-size: 12px; padding: 6px 9px 7px; }
+      #distanceUI { top: 64px; right: 10px; }
+      #comboUI { top: 54px; }
+      #gameOverBox, #victoryBox { min-width: 260px; padding: 24px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 胜利弹窗 -->
+  <div id="victoryOverlay">
+    <div id="victoryBox">
+      <div id="victoryStars">
+        <span class="star">&#9733;</span>
+        <span class="star">&#9733;</span>
+        <span class="star">&#9733;</span>
+      </div>
+      <h1 id="victoryTitle">YOU WIN!</h1>
+      <p id="victoryDesc">你成功进入了黑洞！</p>
+      <p id="victoryStats"></p>
+      <div id="victoryBtns">
+        <button id="victoryBackBtn">返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关卡名称闪现 -->
+  <div id="levelAnnounce">
+    <div class="level-num" id="levelNum">LEVEL 1</div>
+    <div class="level-title" id="levelTitle">永恒号</div>
+    <div class="level-sub" id="levelSub">跳 1 次，进入黑洞</div>
+  </div>
+
+  <!-- 距离显示 -->
+  <div id="distanceUI">
+    <div id="levelName">永恒号</div>
+    <div id="distCurrent">0<span class="unit">m</span></div>
+    <div id="distTarget">目标: -- m</div>
+  </div>
+
+  <!-- 连击鼓励 -->
+  <div id="comboUI">
+    <div id="comboWord">PERFECT</div>
+    <div id="comboCount">x1</div>
+  </div>
+
+  <!-- GameOver 弹窗 -->
+  <div id="gameOverOverlay">
+    <div id="gameOverBox">
+      <h1>GAME OVER</h1>
+      <p>颜色不同，球碎了...</p>
+      <div id="gameOverBtns">
+        <button id="retryBtn">再来一次</button>
+        <button id="backBtn">返回走廊</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 守关 NPC：节拍DJ -->
+  <div class="dj-wrap" id="djWrap">
+    <div class="dj-bubble" id="djBubble">
+      <div class="dj-bubble-text" id="djBubbleText"></div>
+      <div class="dj-bubble-tail"></div>
+    </div>
+    <svg class="dj-svg" id="djSvg" viewBox="0 0 160 150" fill="none" aria-hidden="true">
+      <ellipse cx="80" cy="132" rx="58" ry="12" fill="#e8e6e1" stroke="#1a1a1a" stroke-width="2" />
+      <circle cx="80" cy="126" r="34" fill="#f2f0ea" stroke="#1a1a1a" stroke-width="2" />
+      <circle cx="80" cy="126" r="24" fill="none" stroke="#1a1a1a" stroke-width="1.5" stroke-dasharray="4 3" />
+      <circle cx="80" cy="126" r="6" fill="#1a1a1a" />
+      <path d="M80 30 C58 30 48 47 48 64 C48 83 61 96 80 96 C99 96 112 83 112 64 C112 47 102 30 80 30 Z"
+            fill="#dcdad5" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="round" />
+      <path d="M52 52 Q80 18 108 52" stroke="#1a1a1a" stroke-width="5" fill="none" stroke-linecap="round" />
+      <rect x="41" y="46" width="17" height="26" rx="8.5" fill="#c9c7c2" stroke="#1a1a1a" stroke-width="2" />
+      <rect x="102" y="46" width="17" height="26" rx="8.5" fill="#c9c7c2" stroke="#1a1a1a" stroke-width="2" />
+      <path d="M48 58 L41 58 M112 58 L119 58" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round" />
+      <ellipse cx="71" cy="64" rx="3.5" ry="4.5" fill="#1a1a1a" />
+      <ellipse cx="89" cy="64" rx="3.5" ry="4.5" fill="#1a1a1a" />
+      <path d="M73 80 Q80 86 87 80" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" fill="none" />
+    </svg>
+  </div>
+
+  <script src="../../js/common.js"></script>
+  <!-- 开始按钮（入场对话播完后显示，点击开局并播放 BGM） -->
+  <div class="start-gate" id="startGate" style="display:none">
+    <button class="gc-btn primary start-btn" id="startBtn">开始</button>
+  </div>
+  
+
+  <script type="module">
+'use strict';
+
+/* ================= 全局公共系统 ================= */
+const GC = window.GameCommon;
+const ui = GC.initPage({ back: true });   // 右上角音乐开关 + 返回按钮
+
+/* ================= 配置 ================= */
+const CONFIG = {
+  TRACK: { bpm: 72, seconds: 150, beats: 180 },        // 2:30 = 180 拍 @72BPM，1 行/拍，末行为终点
+  LANE: { count: 5, spacing: 1.35, start: 2 },        // start = 0-based 3 号轨
+  BLOCK: { sizeX: 1.05, sizeZ: 1.05, longX: 6.5, longZ: 1.2, height: 0.12 },
+  PHYSICS: { gravity: 14.7, zTolerance: 0.4 },
+  GAP: { min: 3.75, max: 7.5 },
+  VIEW: { depth: 120, fadeStart: 3, fadeEnd: 12, dprCap: 1.75 },
+  BOOST: { skipNext: true },
+  WIN: { bhRadius: 2.5, bhHorizon: 1.2 },
+  COLORS: {
+    blue: '#4a90e2', pink: '#ffb6c1', yellow: '#f5d742',
+    boost: '#ffffff', line: '#1a1a1a', bg: '#faf8f5',
+    bgTop: '#eaf6ff', bgBottom: '#d8ecfa'   // 浅天蓝渐变背景
+  },
+  AUDIO: { src: '../../assets/audio/canon-in-d.mp3', volume: 0.3 }
+};
+
+const CONFIG_EXT = {
+  bgmSrc: '../../assets/audio/canon-in-d.mp3',
+  npcLineMs: 2500,
+  npcIntro: ['欢迎来到节奏派对！', '想拿到音符碎片？那就跟上我的节拍！', '用A/D键切换轨道，踩中相同颜色的色块就行啦'],
+  npcWin: ['不错不错，节奏感很棒！', '这枚音符碎片归你了，继续加油～'],
+  npcFail: ['节奏乱了哦，再来一次吧！']
+};
+
+/* ================= 颜色与轨道常量 ================= */
+const COLORS = {
+  blue: { hex: '#4a90e2', rgb: [74, 144, 226] },
+  pink: { hex: '#ffb6c1', rgb: [255, 182, 193] },
+  yellow: { hex: '#f5d742', rgb: [245, 215, 66] },
+  boost: { hex: '#ffffff', rgb: [255, 255, 255] }
+};
+const COLOR_KEYS = ['pink', 'yellow', 'blue'];
+const BALL_COLORS = { blue: '#4a90e2', pink: '#ffb6c1', yellow: '#f5d742' };
+
+const SQ_SPACING = CONFIG.LANE.spacing;
+const HALF_LANES = (CONFIG.LANE.count - 1) / 2;       // 2 → 5 条轨道
+const LANE_CENTERS = [];
+for (let i = 0; i < CONFIG.LANE.count; i++) LANE_CENTERS.push((i - HALF_LANES) * SQ_SPACING);
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+function randColor() { return COLOR_KEYS[Math.floor(Math.random() * 3)]; }
+function randTwoColors() { return shuffle(COLOR_KEYS).slice(0, 2); }
+function laneIndexFromX(x) {
+  return Math.max(-HALF_LANES, Math.min(HALF_LANES, Math.round(x / SQ_SPACING)));
+}
+function nearestLaneCenter(x) { return laneIndexFromX(x) * SQ_SPACING; }
+function laneCenter(i) { return (i - HALF_LANES) * SQ_SPACING; }
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function rgbToHex(rgb) {
+  return '#' + rgb.map(function (v) {
+    return ('0' + Math.max(0, Math.min(255, Math.round(v))).toString(16)).slice(-2);
+  }).join('');
+}
+function shadeHex(hex, f) {
+  const c = hexToRgb(hex);
+  return 'rgb(' + Math.round(c[0] * f) + ',' + Math.round(c[1] * f) + ',' + Math.round(c[2] * f) + ')';
+}
+
+/* ================= 音乐：单局生命周期 + 全局开关联动 ================= */
+let rhythmBgm = null;
+let audioReady = false;
+let roundActive = false;
+function readMusicOn() {
+  try {
+    const v = localStorage.getItem('birthday_bgm_on');
+    return v === null ? true : JSON.parse(v) !== false;
+  } catch (e) { return true; }
+}
+function ensureRhythmBgm() {
+  if (rhythmBgm) return;
+  try {
+    rhythmBgm = new Audio(CONFIG.AUDIO.src);
+    rhythmBgm.volume = CONFIG.AUDIO.volume;
+    rhythmBgm.loop = false;
+    rhythmBgm.addEventListener('error', function () { /* 音频缺失：静默降级 */ }, { once: true });
+  } catch (e) { rhythmBgm = null; }
+}
+function playRhythmBgm() {
+  ensureRhythmBgm();
+  if (!rhythmBgm) return;
+  audioReady = true;
+  const p = rhythmBgm.play();
+  if (p && p.then) {
+    p.catch(function () {
+      audioReady = true;
+      const p2 = rhythmBgm.play();
+      if (p2 && p2.then) p2.catch(function () {});
+    });
+  }
+}
+function pauseRhythmBgm() {
+  if (rhythmBgm) { try { rhythmBgm.pause(); } catch (e) {} }
+}
+function playRoundBgm() {
+  roundActive = true;
+  if (!readMusicOn()) return;               // 全局静音：本局保持无声
+  ensureRhythmBgm();
+  if (!rhythmBgm) return;
+  try { rhythmBgm.currentTime = 0; } catch (e) {}
+  playRhythmBgm();
+}
+function stopRoundBgm() {
+  roundActive = false;
+  if (rhythmBgm) {
+    try { rhythmBgm.pause(); rhythmBgm.currentTime = 0; } catch (e) {}
+  }
+}
+// 右上角全局音乐开关联动（不动 common.js）：关=暂停（保留进度），开=若本局进行中则恢复
+if (ui && ui.musicBtn) {
+  ui.musicBtn.addEventListener('click', function () {
+    if (readMusicOn()) {
+      if (roundActive) playRhythmBgm();
+    } else {
+      pauseRhythmBgm();
+    }
+  });
+}
+window.addEventListener('pagehide', function () {
+  roundActive = false;
+  if (rhythmBgm) {
+    try { rhythmBgm.pause(); } catch (e) {}
+    rhythmBgm = null;
+  }
+});
+
+/* ================= 节拍检测：真实音频分析 / 72BPM 回退 ================= */
+const BEAT_BPM = CONFIG.TRACK.bpm;
+let beatTimes = [];
+let beatReady = false;
+let beatFallback = false;
+let beatStep = 0;   // 已处理的落地序号（用于逐拍取间隔）
+function fallbackBeats() {
+  beatFallback = true;
+  const interval = 60 / BEAT_BPM;
+  const dur = (rhythmBgm && isFinite(rhythmBgm.duration)) ? rhythmBgm.duration : 150;
+  beatTimes = [];
+  for (let t = 0; t <= dur; t += interval) beatTimes.push(t);
+  beatReady = true;
+  applyBeatPhysics();
+  updateStartBtnReady();
+}
+function analyzeBeats(audioBuf) {
+  const rate = audioBuf.sampleRate;
+  const ch = audioBuf.numberOfChannels;
+  const len = audioBuf.length;
+  const mono = new Float32Array(len);
+  for (let c = 0; c < ch; c++) {
+    const d = audioBuf.getChannelData(c);
+    for (let i = 0; i < len; i++) mono[i] += d[i] / ch;
+  }
+  const hop = 512;
+  const frameCount = Math.floor((len - 1024) / hop);
+  const onset = new Float32Array(frameCount);
+  let prevE = 0;
+  for (let f = 0; f < frameCount; f++) {
+    let e = 0;
+    for (let i = 0; i < 1024; i++) {
+      const v = mono[f * hop + i];
+      e += v * v;
+    }
+    onset[f] = Math.max(0, e - prevE);
+    prevE = prevE * 0.9 + e * 0.1;
+  }
+  const intervalFrames = Math.round((60 / BEAT_BPM) * rate / hop);
+  let maxIdx = 0;
+  for (let f = 1; f < frameCount; f++) if (onset[f] > onset[maxIdx]) maxIdx = f;
+  const phase = maxIdx % intervalFrames;
+  const beats = [];
+  for (let k = 0; ; k++) {
+    const idx = k * intervalFrames + phase;
+    if (idx >= frameCount) break;
+    let best = idx;
+    for (let d = -8; d <= 8; d++) {
+      const j = idx + d;
+      if (j >= 0 && j < frameCount && onset[j] > onset[best]) best = j;
+    }
+    const t = best * hop / rate;
+    if (t > 0) beats.push(t);
+  }
+  const filtered = [];
+  for (let i = 0; i < beats.length; i++) {
+    if (!filtered.length || beats[i] - filtered[filtered.length - 1] >= 0.4) filtered.push(beats[i]);
+  }
+  return filtered;
+}
+function detectBeats() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !rhythmBgm) { fallbackBeats(); return; }
+  fetch(rhythmBgm.src)
+    .then(function (r) { return r.arrayBuffer(); })
+    .then(function (buf) {
+      const ctx = new AC();
+      return ctx.decodeAudioData(buf);
+    })
+    .then(function (audioBuf) {
+      beatTimes = analyzeBeats(audioBuf);
+      if (!beatTimes.length) { fallbackBeats(); return; }
+      beatFallback = false;
+      beatReady = true;
+      applyBeatPhysics();
+      updateStartBtnReady();
+    })
+    .catch(function () { fallbackBeats(); });
+}
+// 弹跳周期=节拍间隔（物理常量由节拍推导）
+function applyBeatPhysics() {
+  const interval = beatTimes.length > 1 ? (beatTimes[1] - beatTimes[0]) : (60 / BEAT_BPM);
+  INIT_HEIGHT = _g * Math.pow(interval / 2, 2) / 2;
+  _t_down = Math.sqrt(2 * INIT_HEIGHT / _g);
+  BOUNCE_PERIOD = 2 * _t_down;
+}
+// 节拍检测完成前「开始」按钮灰禁，完成后高亮
+function updateStartBtnReady() {
+  if (!startBtn) return;
+  if (!beatReady) {
+    startBtn.disabled = true;
+    startBtn.textContent = '检测节拍…';
+    startBtn.classList.remove('ready');
+  } else {
+    startBtn.disabled = false;
+    startBtn.textContent = '开始';
+    startBtn.classList.add('ready');
+  }
+}
+
+/* ================= 守关 NPC：节拍DJ 对话气泡 ================= */
+const djBubble = document.getElementById('djBubble');
+const djBubbleText = document.getElementById('djBubbleText');
+let npcLines = null;
+let npcIdx = 0;
+let npcTimer = null;
+let npcTyping = null;
+let npcDone = null;
+function clearNpcTimers() {
+  if (npcTimer) { clearTimeout(npcTimer); npcTimer = null; }
+  if (npcTyping) { clearInterval(npcTyping); npcTyping = null; }
+}
+function npcRenderLine(text) {
+  djBubbleText.textContent = '';
+  let i = 0;
+  npcTyping = setInterval(function () {
+    i++;
+    djBubbleText.textContent = text.slice(0, i);
+    if (i >= text.length) {
+      clearInterval(npcTyping);
+      npcTyping = null;
+      npcTimer = setTimeout(npcNext, CONFIG_EXT.npcLineMs);
+    }
+  }, 18);
+}
+function npcNext() {
+  clearNpcTimers();
+  npcIdx++;
+  if (!npcLines || npcIdx >= npcLines.length) {
+    djBubble.classList.remove('show');
+    const d = npcDone;
+    npcLines = null;
+    npcDone = null;
+    if (d) d();
+  } else {
+    npcRenderLine(npcLines[npcIdx]);
+  }
+}
+function npcPlay(lines, done) {
+  clearNpcTimers();
+  npcLines = lines;
+  npcIdx = 0;
+  npcDone = done;
+  djBubble.classList.add('show');
+  npcRenderLine(lines[0]);
+}
+function npcFinishNow() {
+  clearNpcTimers();
+  djBubble.classList.remove('show');
+  const d = npcDone;
+  npcLines = null;
+  npcDone = null;
+  if (d) d();
+}
+function npcReset() {
+  // 重置/重开时清空对话状态，防止旧对话框完成回调在重开后误弹遮罩
+  clearNpcTimers();
+  npcLines = null;
+  npcDone = null;
+  djBubble.classList.remove('show');
+}
+if (djBubble) {
+  djBubble.addEventListener('click', function () {
+    if (!npcLines) return;
+    if (npcTyping) {
+      clearInterval(npcTyping);
+      npcTyping = null;
+      djBubbleText.textContent = npcLines[npcIdx];
+      npcTimer = setTimeout(npcNext, CONFIG_EXT.npcLineMs);
+    } else {
+      clearTimeout(npcTimer);
+      npcTimer = null;
+      npcNext();
+    }
+  });
+}
+
+/* ================= 关卡配置 ================= */
+const LEVELS = [
+  {
+    name: '卡农星空', nameEn: 'Canon',
+    maxType: 3, winHits: CONFIG.TRACK.beats,
+    desc: '跑完 2:30 卡农，进入黑洞'
+  }
+];
+function getLevel() { return LEVELS[0]; }
+
+/* ================= 世界与物理常量 ================= */
+const GROUND_Y = -2.0;
+const BALL_RADIUS = 0.5;
+const GRAVITY_Y = -CONFIG.PHYSICS.gravity;   // -14.7
+let INIT_HEIGHT = 1.276;
+let _g = Math.abs(GRAVITY_Y);
+let _t_down = Math.sqrt(2 * INIT_HEIGHT / _g);
+let BOUNCE_PERIOD = 2 * _t_down;
+const floorContact = GROUND_Y + BALL_RADIUS;
+const DEATH_DURATION = 1.0;
+const COLOR_CHANGE_SECONDS = 0.2;
+const LERP_SMOOTHNESS = 0.12;
+// 固定起跳初速：每次落地统一恢复，保证每拍峰值高度完全一致（不随帧率/拍数衰减）
+function fixedTakeoffVelocity() { return Math.sqrt(2 * _g * INIT_HEIGHT); }
+
+/* ================= 轨道生成（5 轨） ================= */
+const trackRows = [];   // { type, z, blocks: [{x, colorKey, hx, hz}] }
+// 对象池：越界行回收复用，补行从池中取，避免高频 new/splice 抖动
+const rowPool = [];
+const blockPool = { 1: [], 2: [], 3: [] };
+function acquireBlocks(n) {
+  const pool = blockPool[n];
+  const arr = [];
+  while (pool.length && arr.length < n) arr.push(pool.pop());
+  while (arr.length < n) arr.push({ x: 0, colorKey: null, hx: 0, hz: 0 });
+  return arr;
+}
+function releaseBlocks(blocks) {
+  const pool = blockPool[blocks.length];
+  if (pool) {
+    for (const b of blocks) pool.push(b);
+  }
+  blocks.length = 0;
+}
+function acquireRow() {
+  const row = rowPool.length ? rowPool.pop() : { type: 0, z: 0, blocks: [] };
+  row.blocks.length = 0;
+  return row;
+}
+function releaseRow(row) {
+  releaseBlocks(row.blocks);
+  rowPool.push(row);
+}
+function makeBlock(x, colorKey, hx, hz) { return { x, colorKey, hx, hz }; }
+// 当前长轨颜色：方块行连通性基准，开局为蓝色，每生成 type1 后更新
+let activeColor = 'blue';
+function randOtherColor(exclude) {
+  const rest = COLOR_KEYS.filter(function (k) { return k !== exclude; });
+  return rest[Math.floor(Math.random() * rest.length)];
+}
+// type1 长直：横跨全部 5 条轨道，颜色三色随机一种
+function createType1(z, colorKey) {
+  const row = acquireRow();
+  row.type = 1;
+  row.z = z;
+  row.blocks = acquireBlocks(1);
+  const b = row.blocks[0];
+  b.x = 0;
+  b.colorKey = colorKey || randColor();
+  b.hx = CONFIG.BLOCK.longX / 2;
+  b.hz = CONFIG.BLOCK.longZ / 2;
+  return row;
+}
+// type2 三块：2/3/4 号轨各一，粉/黄/蓝三色随机排列
+function createType2(z) {
+  const row = acquireRow();
+  row.type = 2;
+  row.z = z;
+  row.blocks = acquireBlocks(3);
+  const idxs = [1, 2, 3];
+  const cols = shuffle(COLOR_KEYS);
+  for (let k = 0; k < 3; k++) {
+    const b = row.blocks[k];
+    b.x = laneCenter(idxs[k]);
+    b.colorKey = cols[k];
+    b.hx = CONFIG.BLOCK.sizeX / 2;
+    b.hz = CONFIG.BLOCK.sizeZ / 2;
+  }
+  return row;
+}
+// type3 两块：2/4 号轨各一，强制含当前长轨颜色 + 剩余两色随机一色（保证连通）
+function createType3(z) {
+  const row = acquireRow();
+  row.type = 3;
+  row.z = z;
+  row.blocks = acquireBlocks(2);
+  const idxs = [1, 3];
+  const cols = shuffle([activeColor, randOtherColor(activeColor)]);
+  for (let k = 0; k < 2; k++) {
+    const b = row.blocks[k];
+    b.x = laneCenter(idxs[k]);
+    b.colorKey = cols[k];
+    b.hx = CONFIG.BLOCK.sizeX / 2;
+    b.hz = CONFIG.BLOCK.sizeZ / 2;
+  }
+  return row;
+}
+// type4 加速板：白色长板（跨度同 type1），踩中后快进一格
+function createType4(z) {
+  const row = acquireRow();
+  row.type = 4;
+  row.z = z;
+  row.blocks = acquireBlocks(1);
+  const b = row.blocks[0];
+  b.x = 0;
+  b.colorKey = 'boost';
+  b.hx = CONFIG.BLOCK.longX / 2;
+  b.hz = CONFIG.BLOCK.longZ / 2;
+  return row;
+}
+// 长轨衔接校验：紧邻其前的 2 块行必须包含下一长轨颜色，保证颜色过渡连通
+function applyJunctionRule(longRow) {
+  const prev = trackRows.length ? trackRows[trackRows.length - 1] : null;
+  if (!prev || prev.type !== 3) return;
+  const c = longRow.blocks[0].colorKey;
+  if (prev.blocks.some(function (b) { return b.colorKey === c; })) return;
+  const target = prev.blocks.find(function (b) { return b.colorKey !== activeColor; }) || prev.blocks[0];
+  target.colorKey = c;
+}
+function createRandomGroup(z) {
+  if (Math.random() < 0.05) return createType4(z);   // 加速板不变色，不影响连通
+  const type = 1 + Math.floor(Math.random() * 3);
+  if (type === 1) {
+    const row = createType1(z);
+    applyJunctionRule(row);
+    activeColor = row.blocks[0].colorKey;
+    return row;
+  }
+  if (type === 2) return createType2(z);
+  return createType3(z);
+}
+function randGap() { return CONFIG.GAP.min + Math.random() * (CONFIG.GAP.max - CONFIG.GAP.min); }
+// 有限谱面：1 行/拍，共 beats+1 行（球落 beats 次 = 150s），第 beats+1 行为终点
+let spawnedRows = 0;
+let finishRow = null;
+function spawnRowAhead(z) {
+  if (spawnedRows >= CONFIG.TRACK.beats + 1) return null;
+  let row;
+  if (spawnedRows === CONFIG.TRACK.beats) {
+    // 终点行：落地即通关；在其前方生成黑洞作为收尾视觉
+    row = createType1(z);
+    row.finish = true;
+    finishRow = row;
+    spawnBlackHole(z - 3);
+  } else {
+    row = createRandomGroup(z);
+  }
+  trackRows.push(row);
+  spawnedRows++;
+  return row;
+}
+function generateInitialRows() {
+  spawnedRows = 0;
+  finishRow = null;
+  cleanupBlackHole();
+  let z = 0;
+  for (let i = 0; i < 5; i++) {
+    const row = createType1(z);
+    applyJunctionRule(row);
+    activeColor = row.blocks[0].colorKey;
+    trackRows.push(row);
+    spawnedRows++;
+    z -= randGap();
+  }
+  while (z > -CONFIG.VIEW.depth) {
+    z -= randGap();
+    if (!spawnRowAhead(z)) break;
+  }
+}
+function updateTrack(deltaZ) {
+  totalDistance += deltaZ;
+  for (const row of trackRows) row.z += deltaZ;
+  if (bhGroup) bhGroup.z += deltaZ;
+  for (let i = trackRows.length - 1; i >= 0; i--) {
+    if (trackRows[i].z > CONFIG.VIEW.fadeEnd) {
+      releaseRow(trackRows[i]);
+      trackRows.splice(i, 1);
+    }
+  }
+  let minZ = trackRows.length ? Math.min.apply(null, trackRows.map(function (r) { return r.z; })) : 0;
+  while (minZ > -CONFIG.VIEW.depth) {
+    minZ -= randGap();
+    if (!spawnRowAhead(minZ)) break;
+  }
+}
+
+/* ================= 球状态与移动 ================= */
+let ballX = 0;
+let ballXTarget = 0;
+let ballXPrev = 0;        // 上一帧 X（拖尾粒子移动检测）
+let ballY = floorContact;
+let velY = Math.sqrt(2 * _g * INIT_HEIGHT);
+let velZ = 0;
+let ballColorKey = 'blue';
+let ballRGB = hexToRgb(BALL_COLORS.blue);
+let ballColorTween = null;
+let boostFly = false;
+let landingTargetRow = null;   // 本次跳跃的目标行（落地判定与切轨校验基准）
+let lastLandingAligned = false;
+let lastLandingDrift = 0;
+let sphereVisible = true;
+let winScale = 1;
+let missFlashT = 0;
+
+function setBallVisualColor(key) {
+  const to = hexToRgb(BALL_COLORS[key] || BALL_COLORS.blue);
+  const from = ballRGB.slice();
+  ballColorTween = { from, to, t: 0 };
+}
+function setBallColor(key) {
+  ballColorKey = key;
+  setBallVisualColor(key);
+}
+// 目标行校验：候选轨道必须在该跳跃落地行上存在实体（长板/加速板/方块）
+function laneHasEntity(row, laneX) {
+  if (!row) return true;
+  for (const b of row.blocks) {
+    if (Math.abs(b.x - laneX) <= b.hx + 0.02) return true;
+  }
+  return false;
+}
+// 有效轨道列表（实时）：返回该行承载方块的全部轨道序号（1-5，升序）；长板覆盖全部 5 轨
+function validLanesForRow(row) {
+  if (!row || row.type === 1 || row.type === 4) return [1, 2, 3, 4, 5];
+  const lanes = [];
+  for (const b of row.blocks) {
+    const num = laneIndexFromX(b.x) + HALF_LANES + 1;
+    if (lanes.indexOf(num) === -1) lanes.push(num);
+  }
+  return lanes.sort(function (a, b) { return a - b; });
+}
+function nearestValidLaneX(row, fromX) {
+  if (!row || row.type === 1 || row.type === 4) return nearestLaneCenter(fromX);
+  let best = null;
+  let bestD = Infinity;
+  for (const b of row.blocks) {
+    const d = Math.abs(b.x - fromX);
+    if (d < bestD) { bestD = d; best = b.x; }
+  }
+  return best === null ? nearestLaneCenter(fromX) : best;
+}
+function moveLane(dir) {
+  // 键盘：纯方向性——D/右取有效列表中「大于当前号」的最近项，A/左取「小于当前号」的最近项；无则边界停
+  const valid = validLanesForRow(landingTargetRow);
+  const curNum = laneIndexFromX(ballXTarget) + HALF_LANES + 1;   // 当前 1-based 轨道号
+  let next = null;
+  if (dir > 0) {
+    for (const n of valid) {
+      if (n > curNum) { next = n; break; }
+    }
+  } else {
+    for (let k = valid.length - 1; k >= 0; k--) {
+      if (valid[k] < curNum) { next = valid[k]; break; }
+    }
+  }
+  if (next === null) return;   // 该方向无有效轨道：边界停
+  ballXTarget = (next - 1 - HALF_LANES) * SQ_SPACING;
+}
+document.addEventListener('keydown', function (e) {
+  if (e.code === 'KeyA' || e.code === 'ArrowLeft') { e.preventDefault(); moveLane(-1); }
+  else if (e.code === 'KeyD' || e.code === 'ArrowRight') { e.preventDefault(); moveLane(1); }
+});
+
+/* ================= 落地判定（唯一失败条件=异色） ================= */
+function rowAtBall() {
+  let best = null;
+  let bestD = Infinity;
+  for (const row of trackRows) {
+    const halfZ = row.blocks[0].hz;
+    const d = Math.abs(row.z);
+    if (d <= halfZ + CONFIG.PHYSICS.zTolerance && d < bestD) { bestD = d; best = row; }
+  }
+  return best;
+}
+function blockUnderBall(row) {
+  const laneX = nearestLaneCenter(ballX);
+  for (const b of row.blocks) {
+    if (Math.abs(b.x - laneX) <= b.hx + 0.02) return b;
+  }
+  return null;
+}
+function aheadRows() {
+  return trackRows.filter(function (r) { return r.z < -0.5; }).sort(function (a, b) { return b.z - a.z; });
+}
+function onLandUpdateVelZ() {
+  const ahead = aheadRows();
+  let target = ahead[0] || null;
+  if (boostFly && CONFIG.BOOST.skipNext && ahead.length > 1) target = ahead[1];
+  boostFly = false;
+  landingTargetRow = target;
+  if (!target) { velZ = 0; return; }
+  let period = BOUNCE_PERIOD;
+  if (beatTimes.length > 1) {
+    const k = Math.min(beatStep, beatTimes.length - 2);
+    const dt = beatTimes[k + 1] - beatTimes[k];
+    if (dt > 0.1) period = dt;
+  }
+  // 按实际间距 ÷ 下落总时长动态计算滚动速度（帧率无关）
+  velZ = Math.abs(target.z) / period;
+  beatStep++;
+}
+function resolveLanding() {
+  landingCount++;
+  let row = null;
+  if (landingTargetRow && Math.abs(landingTargetRow.z) <= landingTargetRow.blocks[0].hz + CONFIG.PHYSICS.zTolerance) {
+    row = landingTargetRow;
+  } else {
+    row = rowAtBall();
+  }
+  landingTargetRow = null;             // 本次跳跃结束
+  if (!row) return;                    // 空档：无判定，安全
+  lastLandingAligned = true;
+  lastLandingDrift = Math.abs(row.z);
+  row.z = 0;                           // 落地对齐：行纵向中心与角色精确对齐
+  if (row.finish) {
+    // 终点通关：进入黑洞胜利（150s 整，BGM 同步收尾）
+    winning = true;
+    winTimer = 0;
+    velZ = 0;
+    hideCombo();
+    targetDistance = totalDistance;
+    return;
+  }
+  const block = blockUnderBall(row);
+  if (!block) {
+    // 兜底：落地行当前轨道无实体（异常可达），自动吸附到该行最近有效轨道，不判失败不计分
+    ballXTarget = nearestValidLaneX(row, ballX);
+    return;
+  }
+  if (block.colorKey === 'boost') {
+    boostFly = true;                   // 加速：快进一格（下一拍落于下下组）
+    triggerLandingFeedback(row, block, '#ffffff');
+    return;
+  }
+  if (row.type === 1) {
+    // 长直轨道：唯一作用是切换角色颜色，永不触发失败（独立于方块异色判定）
+    setBallColor(block.colorKey);
+    triggerLandingFeedback(row, block, COLORS[block.colorKey].hex);
+    return;
+  }
+  // 方块轨道（type2/type3）：颜色匹配得分，不匹配失败
+  if (block.colorKey === ballColorKey) {
+    triggerLandingFeedback(row, block, COLORS[ballColorKey].hex);
+  } else {
+    triggerDeath(block.colorKey);
+  }
+}
+function getMismatchSquare() {
+  if (!ballColorKey) return null;
+  const row = rowAtBall();
+  if (!row) return null;
+  if (row.type === 1 || row.type === 4) return null;   // 长直/加速板无失败判定
+  const laneX = nearestLaneCenter(ballX);
+  for (const b of row.blocks) {
+    if (Math.abs(b.x - laneX) <= b.hx + 0.02 && b.colorKey !== 'boost' && b.colorKey !== ballColorKey) {
+      return b.colorKey;
+    }
+  }
+  return null;
+}
+
+/* ================= 渲染：Canvas 2D 伪3D ================= */
+const canvas = document.createElement('canvas');
+canvas.style.position = 'fixed';
+canvas.style.top = '0';
+canvas.style.left = '0';
+canvas.style.touchAction = 'none';
+document.body.appendChild(canvas);
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const CAM = {
+  eye: [0, 3, 10], target: [0, 0, -10],
+  fx: 0, fy: 0, fz: 0, ux: 0, uy: 0, uz: 0, rx: 1, ry: 0, rz: 0,
+  focalX: 1, focalY: 1
+};
+function initCamera() {
+  const ex = CAM.eye[0], ey = CAM.eye[1], ez = CAM.eye[2];
+  let fx = CAM.target[0] - ex, fy = CAM.target[1] - ey, fz = CAM.target[2] - ez;
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  fx /= fl; fy /= fl; fz /= fl;
+  let rx = -fz, ry = 0, rz = fx;
+  const rl = Math.hypot(rx, ry, rz) || 1;
+  rx /= rl; ry /= rl; rz /= rl;
+  const ux = ry * fz - rz * fy;
+  const uy = rz * fx - rx * fz;
+  const uz = rx * fy - ry * fx;
+  CAM.fx = fx; CAM.fy = fy; CAM.fz = fz;
+  CAM.rx = rx; CAM.ry = ry; CAM.rz = rz;
+  CAM.ux = ux; CAM.uy = uy; CAM.uz = uz;
+  CAM.focalY = (H / 2) / Math.tan(Math.PI / 6);   // fov 60°
+  CAM.focalX = CAM.focalY * (W / Math.max(1, H));
+}
+function resize() {
+  W = innerWidth;
+  H = innerHeight;
+  DPR = Math.min(devicePixelRatio || 1, CONFIG.VIEW.dprCap);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  initCamera();
+  initBgDecor();
+}
+addEventListener('resize', resize);
+function project(x, y, z) {
+  const dx = x - CAM.eye[0], dy = y - CAM.eye[1], dz = z - CAM.eye[2];
+  const px = CAM.rx * dx + CAM.ry * dy + CAM.rz * dz;
+  const py = CAM.ux * dx + CAM.uy * dy + CAM.uz * dz;
+  const pz = CAM.fx * dx + CAM.fy * dy + CAM.fz * dz;   // 正值=在相机前方
+  if (pz < 0.2) return null;
+  return { sx: W / 2 + (px / pz) * CAM.focalX, sy: H / 2 - (py / pz) * CAM.focalY, pz };
+}
+function rowFadeAlpha(z) {
+  if (z <= CONFIG.VIEW.fadeStart) return 1;
+  if (z >= CONFIG.VIEW.fadeEnd) return 0;
+  return 1 - (z - CONFIG.VIEW.fadeStart) / (CONFIG.VIEW.fadeEnd - CONFIG.VIEW.fadeStart);
+}
+function drawQuad(p1, p2, p3, p4, fill, stroke, lw, alpha) {
+  if (!p1 || !p2 || !p3 || !p4) return;
+  ctx.save();
+  if (alpha !== undefined) ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.moveTo(p1.sx, p1.sy);
+  ctx.lineTo(p2.sx, p2.sy);
+  ctx.lineTo(p3.sx, p3.sy);
+  ctx.lineTo(p4.sx, p4.sy);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  ctx.restore();
+}
+function drawRow(row) {
+  const alpha = rowFadeAlpha(row.z);
+  if (alpha <= 0) return;
+  const topY = GROUND_Y + CONFIG.BLOCK.height;
+  for (const b of row.blocks) {
+    const isBoost = b.colorKey === 'boost';
+    const hex = COLORS[b.colorKey] ? COLORS[b.colorKey].hex : '#1a1a1a';
+    const c1 = project(b.x - b.hx, topY, row.z - b.hz);
+    const c2 = project(b.x + b.hx, topY, row.z - b.hz);
+    const c3 = project(b.x + b.hx, topY, row.z + b.hz);
+    const c4 = project(b.x - b.hx, topY, row.z + b.hz);
+    const n1 = project(b.x - b.hx, GROUND_Y, row.z + b.hz);
+    const n2 = project(b.x + b.hx, GROUND_Y, row.z + b.hz);
+    drawQuad(n1, n2, c3, c4, shadeHex(hex, 0.86), null, 0, alpha);
+    drawQuad(c1, c2, c3, c4, hex, '#1a1a1a', isBoost ? 1.5 : 1, alpha);
+  }
+}
+function drawGround() {
+  ctx.save();
+  ctx.fillStyle = '#1a1a1a';
+  ctx.globalAlpha = 0.06;
+  for (let z = -4; z >= -CONFIG.VIEW.depth; z -= 6) {
+    for (let x = -5.5; x <= 5.5; x += 1.1) {
+      const p = project(x, GROUND_Y, z);
+      if (p) ctx.fillRect(p.sx - 0.75, p.sy - 0.75, 1.5, 1.5);
+    }
+  }
+  ctx.restore();
+}
+function drawLaneDividers() {
+  ctx.save();
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.globalAlpha = 0.5;
+  ctx.setLineDash([7, 9]);
+  ctx.lineWidth = 1;
+  for (let i = 1; i < CONFIG.LANE.count; i++) {
+    const x = (LANE_CENTERS[i - 1] + LANE_CENTERS[i]) / 2;
+    const a = project(x, GROUND_Y, -0.5);
+    const b = project(x, GROUND_Y, -CONFIG.VIEW.depth * 0.92);
+    if (a && b) {
+      ctx.beginPath();
+      ctx.moveTo(a.sx, a.sy);
+      ctx.lineTo(b.sx, b.sy);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function ballRGBString() {
+  return 'rgb(' + ballRGB[0] + ',' + ballRGB[1] + ',' + ballRGB[2] + ')';
+}
+function drawSlime() {
+  if (!sphereVisible) return;
+  const p = project(ballX, ballY, 0);
+  if (!p) return;
+  const r = (BALL_RADIUS / p.pz) * CAM.focalX * winScale;
+  if (r < 0.5) return;
+  const velRatio = Math.min(1, Math.abs(velY) / Math.sqrt(2 * _g * INIT_HEIGHT));
+  const rx = r * (1 + velRatio * 0.08);
+  const ry = r * (1 - velRatio * 0.06);
+  ctx.save();
+  ctx.translate(p.sx, p.sy);
+  ctx.scale(1, ry / Math.max(0.01, rx));
+  ctx.fillStyle = missFlashT > 0 ? '#ff8f8f' : ballRGBString();
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth = Math.max(1, r * 0.08);
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath(); ctx.arc(-rx * 0.30, -rx * 0.10, rx * 0.10, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(rx * 0.30, -rx * 0.10, rx * 0.10, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.beginPath(); ctx.arc(0, rx * 0.08, rx * 0.22, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+  ctx.restore();
+}
+function drawBlackHole() {
+  if (!bhGroup) return;
+  const p = project(0, GROUND_Y, bhGroup.z);
+  if (!p) return;
+  const progress = Math.min(1, bhSpawnTimer / BH_SPAWN_DURATION);
+  const s = 0.12 + 0.88 * (1 - Math.pow(1 - progress, 3));
+  const r = (CONFIG.WIN.bhRadius * s / p.pz) * CAM.focalX;
+  ctx.save();
+  ctx.translate(p.sx, p.sy);
+  ctx.strokeStyle = '#9a9a9a';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 6]);
+  ctx.lineDashOffset = bhRotation * 30;
+  ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath(); ctx.ellipse(0, 0, r * 0.5, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+/* 命中涟漪：极简扩散圆线 */
+const landFx = [];
+function spawnLandFx(x, z, colorHex) {
+  landFx.push({ x, z, color: colorHex, t: 0 });
+}
+function updateLandEffects(dt) {
+  for (const fx of landFx) fx.t += dt;
+  for (let i = landFx.length - 1; i >= 0; i--) if (landFx[i].t >= 0.8) landFx.splice(i, 1);
+}
+function drawLandFx() {
+  for (const fx of landFx) {
+    const p = project(fx.x, GROUND_Y + 0.25, fx.z);
+    if (!p) continue;
+    const rr = ((0.15 + fx.t * 1.1) / p.pz) * CAM.focalX;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - fx.t / 0.8);
+    ctx.strokeStyle = fx.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.sx, p.sy, rr, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+}
+/* ================= 浅天蓝手绘背景装饰（最底层，零交互零遮挡） ================= */
+const bgDecor = [];
+function initBgDecor() {
+  bgDecor.length = 0;
+  function push(type, n, sizeMin, sizeMax, bottomBias) {
+    for (let i = 0; i < n; i++) {
+      bgDecor.push({
+        type: type,
+        x: Math.random() * W,
+        // 云朵偏向底部「铺满」，其余元素全屏散布
+        y: (bottomBias ? 0.35 : 0) + Math.random() * (bottomBias ? 0.65 : 1) * H,
+        size: sizeMin + Math.random() * (sizeMax - sizeMin),
+        speed: 6 + Math.random() * 8,          // 缓慢匀速上浮 6-14px/s
+        phase: Math.random() * Math.PI * 2,
+        seed: Math.random() * Math.PI * 2
+      });
+    }
+  }
+  push('cloud', 14, 50, 120, true);
+  push('bubble', 10, 5, 14);
+  push('star', 14, 4, 8);
+  push('line', 4, 80, 160);
+}
+function updateBgDecor(dt) {
+  for (const d of bgDecor) {
+    d.y -= d.speed * dt;
+    d.phase += dt * 1.4;                       // 星星闪烁相位
+    if (d.y < -(d.size + 20)) {
+      d.y = H + d.size + 20;                   // 出顶后在底部重新散布循环
+      d.x = Math.random() * W;
+    }
+  }
+}
+function drawBgDecor() {
+  for (const d of bgDecor) {
+    if (d.type === 'cloud') {
+      // 绵软云朵：2-3 层重叠柔边椭圆，静态形状整朵上浮
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(d.x, d.y, d.size * 0.55, d.size * 0.30, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(d.x - d.size * 0.30, d.y - d.size * 0.10, d.size * 0.28, d.size * 0.20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(d.x + d.size * 0.32, d.y - d.size * 0.08, d.size * 0.24, d.size * 0.18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (d.type === 'bubble') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(160,205,240,0.32)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(160,205,240,0.28)';
+      ctx.beginPath();
+      ctx.arc(d.x - d.size * 0.3, d.y - d.size * 0.3, d.size * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (d.type === 'star') {
+      const a = 0.15 + 0.27 * (0.5 + 0.5 * Math.sin(d.phase));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(170,215,250,' + a.toFixed(3) + ')';
+      ctx.lineWidth = 1;
+      const r = d.size;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y - r); ctx.lineTo(d.x, d.y + r);
+      ctx.moveTo(d.x - r, d.y); ctx.lineTo(d.x + r, d.y);
+      ctx.stroke();
+      ctx.restore();
+    } else if (d.type === 'line') {
+      // 柔和卷曲流线：S 形贝塞尔，1px 低透明度
+      ctx.save();
+      ctx.strokeStyle = 'rgba(160,205,240,0.14)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y + d.size * 0.5);
+      ctx.bezierCurveTo(d.x - d.size * 0.3, d.y + d.size * 0.15, d.x + d.size * 0.3, d.y - d.size * 0.15, d.x, d.y - d.size * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+function drawScene() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // 浅天蓝渐变底色（最底层）
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, CONFIG.COLORS.bgTop);
+  grad.addColorStop(1, CONFIG.COLORS.bgBottom);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  drawBgDecor();
+  drawGround();
+  drawLaneDividers();
+  const ballP = project(ballX, ballY, 0);
+  const drawables = [];
+  for (const row of trackRows) {
+    const p = project(0, GROUND_Y, row.z);
+    if (p) {
+      drawables.push({ pz: p.pz, fn: (function (r) {
+        return function () { drawRow(r); };
+      })(row) });
+    }
+  }
+  if (bhGroup) {
+    const p = project(0, GROUND_Y, bhGroup.z);
+    if (p) drawables.push({ pz: p.pz, fn: drawBlackHole });
+  }
+  drawables.sort(function (a, b) { return b.pz - a.pz; });
+  let ballDrawn = false;
+  for (const d of drawables) {
+    if (!ballDrawn && ballP && d.pz < ballP.pz) { drawSlime(); ballDrawn = true; }
+    d.fn();
+  }
+  if (!ballDrawn && ballP) drawSlime();
+  drawLandFx();
+  drawDeathParts();
+  drawParticles();
+}
+
+/* ================= 死亡效果 ================= */
+let dying = false;
+let deathTimer = 0;
+const deathParts = [];
+let deathLog = [];   // QA：死亡记录（时间/颜色/位置/行类型）
+function triggerDeath(colorKey) {
+  if (dying || winning || won) return;
+  const rowNow = rowAtBall();
+  deathLog.push({
+    t: +(performance.now() / 1000).toFixed(2),
+    colorKey: colorKey,
+    lane: laneIndexFromX(ballX) + HALF_LANES + 1,
+    rowType: rowNow ? rowNow.type : null,
+    rowZ: rowNow ? +rowNow.z.toFixed(2) : null
+  });
+  dying = true;
+  deathTimer = 0;
+  deathCount++;
+  velZ = 0;
+  hideCombo();
+  stopRoundBgm();
+  missFlashT = 0.25;
+  sphereVisible = false;
+  const col = COLORS[ballColorKey] ? COLORS[ballColorKey].hex : '#4a90e2';
+  const p = project(ballX, ballY, 0);
+  if (p) {
+    for (let i = 0; i < 26; i++) {
+      deathParts.push({
+        x: p.sx, y: p.sy,
+        vx: (Math.random() - 0.5) * 240,
+        vy: -60 - Math.random() * 180,
+        g: 560, life: 1, size: 2 + Math.random() * 3.2, color: col
+      });
+    }
+  }
+  gameOverTimer = setTimeout(showGameOver, DEATH_DURATION * 1000);
+}
+function updateDeath(dt) {
+  deathTimer += dt;
+  for (const pt of deathParts) {
+    pt.vy += pt.g * dt;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt * 0.9;
+  }
+  for (let i = deathParts.length - 1; i >= 0; i--) {
+    if (deathParts[i].life <= 0) deathParts.splice(i, 1);
+  }
+}
+function cleanupDeath() { deathParts.length = 0; }
+function drawDeathParts() {
+  for (const pt of deathParts) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, pt.life));
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* ================= 落地粒子 / 移动拖尾 / 落地音效 ================= */
+const PARTICLE_POOL = [];
+const landParticles = [];
+const trailParticles = [];
+let trailSpawnCount = 0;   // QA：拖尾粒子累计生成数
+function acquireParticle() { return PARTICLE_POOL.length ? PARTICLE_POOL.pop() : {}; }
+function releaseParticle(pt) { PARTICLE_POOL.push(pt); }
+// 落地碰撞粒子：淡蓝果冻质感圆点，向上飘散、0.3-0.5s 透明消散
+function spawnLandParticles(x, z) {
+  const p = project(x, GROUND_Y + 0.2, z);
+  if (!p) return;
+  for (let i = 0; i < 9; i++) {
+    const pt = acquireParticle();
+    pt.x = p.sx + (Math.random() - 0.5) * 16;
+    pt.y = p.sy;
+    pt.vx = (Math.random() - 0.5) * 30;
+    pt.vy = -16 - Math.random() * 30;
+    pt.g = 46;
+    pt.life = 1;
+    pt.maxLife = 0.32 + Math.random() * 0.16;
+    pt.size = 2.2 + Math.random() * 2.8;
+    pt.alpha = 0.55;
+    landParticles.push(pt);
+  }
+  if (landParticles.length > 120) landParticles.splice(0, landParticles.length - 120);
+}
+// 移动拖尾粒子：浅蓝渐变、低透明度（≤30%），仅横向移动时生成
+function spawnTrailParticles(strong) {
+  const p = project(ballX, ballY, 0);
+  if (!p) return;
+  const count = strong ? 2 : 1;
+  trailSpawnCount += count;
+  for (let i = 0; i < count; i++) {
+    const pt = acquireParticle();
+    pt.x = p.sx + (Math.random() - 0.5) * 10;
+    pt.y = p.sy + (Math.random() - 0.5) * 10;
+    pt.vx = (Math.random() - 0.5) * 18;
+    pt.vy = (Math.random() - 0.5) * 18;
+    pt.g = 0;
+    pt.life = 1;
+    pt.maxLife = 0.26 + Math.random() * 0.1;
+    pt.size = 1.6 + Math.random() * 2.0;
+    pt.alpha = 0.30;
+    trailParticles.push(pt);
+  }
+  if (trailParticles.length > 60) trailParticles.splice(0, trailParticles.length - 60);
+}
+function updateParticles(dt) {
+  for (const arr of [landParticles, trailParticles]) {
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const pt = arr[i];
+      pt.vy += pt.g * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt / pt.maxLife;
+      if (pt.life <= 0) releaseParticle(arr.splice(i, 1)[0]);
+    }
+  }
+}
+function drawParticles() {
+  for (const arr of [landParticles, trailParticles]) {
+    for (const pt of arr) {
+      const a = Math.max(0, Math.min(1, pt.life));
+      ctx.fillStyle = 'rgba(168,216,240,' + (pt.alpha * a).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size * (0.5 + 0.5 * a), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+// 落地统一反馈：涟漪 + 粒子 + 连击 + 命中数（轨道碰撞音已移除，保留纯视觉反馈）
+function triggerLandingFeedback(row, block, fxColor) {
+  spawnLandFx(block.x, row.z, fxColor);
+  spawnLandParticles(block.x, row.z);
+  triggerCombo();
+  hitCount++;
+}
+
+/* ================= 连击 UI ================= */
+const comboUI = document.getElementById('comboUI');
+const comboWord = document.getElementById('comboWord');
+const comboCount = document.getElementById('comboCount');
+let comboCount_ = 0;
+let comboVisible = false;
+let comboTimeout = null;
+const COMBO_HIDE_DELAY = 2000;
+function triggerCombo() {
+  comboCount_++;
+  const word = Math.random() > 0.2 ? 'PERFECT' : 'GREAT';
+  comboWord.textContent = word;
+  comboUI.classList.add('visible');
+  comboVisible = true;
+  comboWord.classList.remove('pop');
+  void comboWord.offsetWidth;
+  comboWord.classList.add('pop');
+  comboCount.textContent = 'x' + comboCount_;
+  comboCount.classList.remove('bump');
+  void comboCount.offsetWidth;
+  comboCount.classList.add('bump');
+  if (ballColorKey) {
+    const rgb = COLORS[ballColorKey].rgb;
+    const glowColor = 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')';
+    comboWord.style.textShadow = '0 0 20px ' + glowColor;
+    comboCount.style.textShadow = '0 0 12px ' + glowColor;
+  }
+  if (comboTimeout) clearTimeout(comboTimeout);
+  comboTimeout = setTimeout(function () {
+    comboUI.classList.remove('visible');
+    comboVisible = false;
+    comboCount_ = 0;
+  }, COMBO_HIDE_DELAY);
+}
+function hideCombo() {
+  comboUI.classList.remove('visible');
+  comboVisible = false;
+  comboCount_ = 0;
+  if (comboTimeout) { clearTimeout(comboTimeout); comboTimeout = null; }
+}
+
+/* ================= 结算弹窗 ================= */
+const gameOverOverlay = document.getElementById('gameOverOverlay');
+const retryBtn = document.getElementById('retryBtn');
+const backBtn = document.getElementById('backBtn');
+let gameOverTimer = null;
+function showGameOver() {
+  npcPlay(CONFIG_EXT.npcFail, function () {
+    gameOverOverlay.style.display = 'flex';
+  });
+}
+function hideGameOver() { gameOverOverlay.style.display = 'none'; }
+retryBtn.addEventListener('click', function () {
+  hideGameOver();
+  resetGame();
+  playRoundBgm();
+});
+backBtn.addEventListener('click', function () {
+  hideGameOver();
+  stopRoundBgm();
+  GC.goToPage('../../hall.html', false);
+});
+
+/* ================= 距离 UI ================= */
+const distCurrent = document.getElementById('distCurrent');
+const distTarget = document.getElementById('distTarget');
+const levelNameEl = document.getElementById('levelName');
+function updateDistanceUI() {
+  const d = Math.floor(totalDistance);
+  distCurrent.innerHTML = d + '<span class="unit">m</span>';
+  if (targetDistance !== null) {
+    distTarget.textContent = '目标: ' + Math.floor(targetDistance) + ' m';
+    if (!distTarget.classList.contains('revealed')) distTarget.classList.add('revealed');
+  }
+}
+function resetDistanceUI() {
+  totalDistance = 0;
+  targetDistance = null;
+  distTarget.textContent = '目标: -- m';
+  distTarget.classList.remove('revealed');
+  levelNameEl.textContent = getLevel().name;
+  updateDistanceUI();
+}
+
+/* ================= 游戏状态 ================= */
+let hitCount = 0;
+let deathCount = 0;
+let totalDistance = 0;
+let landingCount = 0;   // 落地次数（调试/QA：每次落地判定+1）
+let blackHoleActive = false;
+let winning = false;
+let won = false;
+let winTimer = 0;
+let targetDistance = null;
+let bhGroup = null;
+let bhRotation = 0;
+let bhSpawnTimer = 0;
+const BH_SPAWN_DURATION = 2.0;
+
+function spawnBlackHole(z) {
+  blackHoleActive = true;
+  bhSpawnTimer = 0;
+  bhGroup = { z: (z === undefined ? -CONFIG.VIEW.depth / 5 * 3 - 5 : z) };
+  targetDistance = totalDistance + Math.abs(bhGroup.z);
+}
+function updateBlackHole(dt) {
+  if (bhSpawnTimer < BH_SPAWN_DURATION) bhSpawnTimer += dt;
+  bhRotation += dt * 0.8;
+}
+function checkBlackHoleCollision() {
+  if (!bhGroup || winning || dying) return;
+  const dz = Math.abs(0 - bhGroup.z);
+  const dx = ballX;
+  const dy = ballY - GROUND_Y;
+  if (Math.sqrt(dx * dx + dy * dy + dz * dz) < CONFIG.WIN.bhHorizon) {
+    winning = true;
+    winTimer = 0;
+    velZ = 0;
+    hideCombo();
+    targetDistance = totalDistance;
+  }
+}
+function updateWin(dt) {
+  if (!winning) return;
+  winTimer += dt;
+  const speed = 3 + winTimer * 5;
+  ballX += (0 - ballX) * dt * speed;
+  ballY += (GROUND_Y - ballY) * dt * speed;
+  winScale = Math.max(0.01, 1 - winTimer * 1.5);
+  if (winScale <= 0.05) sphereVisible = false;
+  if (winTimer > 1.5) {
+    winning = false;
+    won = true;
+    showVictory();
+  }
+}
+function cleanupBlackHole() {
+  bhGroup = null;
+  blackHoleActive = false;
+  bhSpawnTimer = 0;
+}
+
+/* ================= 胜利 / 失败面板 ================= */
+const victoryOverlay = document.getElementById('victoryOverlay');
+const victoryBackBtn = document.getElementById('victoryBackBtn');
+const victoryTitle = document.getElementById('victoryTitle');
+const victoryDesc = document.getElementById('victoryDesc');
+const victoryStats = document.getElementById('victoryStats');
+const victoryStars = document.getElementById('victoryStars');
+function showVictory() {
+  stopRoundBgm();
+  const lv = getLevel();
+  victoryTitle.textContent = 'YOU WIN!';
+  victoryDesc.textContent = '成功进入 ' + lv.name + ' 黑洞';
+  victoryStats.textContent = '跳跃 ' + hitCount + ' 次  |  行进 ' + Math.floor(totalDistance) + ' m  |  失误 ' + deathCount + ' 次';
+  const stars = victoryStars.querySelectorAll('.star');
+  const starCount = deathCount === 0 ? 3 : deathCount <= 2 ? 2 : 1;
+  stars.forEach(function (s, i) {
+    s.classList.remove('lit', 'pop');
+    if (i < starCount) {
+      setTimeout(function () { s.classList.add('lit', 'pop'); }, 300 + i * 200);
+    }
+  });
+  npcPlay(CONFIG_EXT.npcWin, function () {
+    GC.addFragment('seal_rhythm');
+    GC.playWin();
+    victoryOverlay.style.display = 'flex';
+  });
+}
+function hideVictory() { victoryOverlay.style.display = 'none'; }
+victoryBackBtn.addEventListener('click', function () {
+  hideVictory();
+  stopRoundBgm();
+  GC.goToPage('../../hall.html', false);
+});
+
+/* ================= 关卡名称闪现 ================= */
+const levelAnnounce = document.getElementById('levelAnnounce');
+const levelNumEl = document.getElementById('levelNum');
+const levelTitleEl = document.getElementById('levelTitle');
+const levelSubEl = document.getElementById('levelSub');
+let levelAnnounceTimer = null;
+function showLevelAnnounce() {
+  const lv = getLevel();
+  levelNumEl.textContent = 'LEVEL 1';
+  levelTitleEl.textContent = lv.name;
+  levelSubEl.textContent = '进入黑洞 — ' + lv.nameEn;
+  levelAnnounce.classList.remove('show');
+  void levelAnnounce.offsetWidth;
+  levelAnnounce.classList.add('show');
+  if (levelAnnounceTimer) clearTimeout(levelAnnounceTimer);
+  levelAnnounceTimer = setTimeout(function () {
+    levelAnnounce.classList.remove('show');
+  }, 2600);
+}
+
+/* ================= 重置 ================= */
+function resetGame() {
+  if (gameOverTimer) { clearTimeout(gameOverTimer); gameOverTimer = null; }
+  npcReset();                       // 清空挂起对话，防旧回调重开后误弹遮罩
+  hideCombo();
+  hideVictory();
+  showLevelAnnounce();
+  resetDistanceUI();
+  cleanupBlackHole();
+  hitCount = 0;
+  deathCount = 0;
+  beatStep = 0;
+  blackHoleActive = false;
+  winning = false;
+  won = false;
+  winTimer = 0;
+  boostFly = false;
+  landingTargetRow = null;
+  gameplayPeaks.length = 0;
+  prevPlayVelY = 0;
+  while (trackRows.length) releaseRow(trackRows.pop());
+  generateInitialRows();
+  ballX = 0;
+  ballXTarget = 0;
+  ballY = floorContact;
+  velY = Math.sqrt(2 * _g * INIT_HEIGHT);
+  velZ = 2.0;
+  dying = false;
+  deathTimer = 0;
+  sphereVisible = true;
+  winScale = 1;
+  missFlashT = 0;
+  ballColorKey = 'blue';
+  setBallVisualColor('blue');
+  cleanupDeath();
+  hideGameOver();
+  const ahead = aheadRows();
+  if (ahead.length) {
+    landingTargetRow = ahead[0];
+    velZ = Math.abs(ahead[0].z) / BOUNCE_PERIOD;
+  }
+}
+
+/* ================= 主循环 ================= */
+let lastTime = performance.now() / 1000;
+let t = 0;
+let idlePeaks = [];       // 待机弹跳每拍峰值记录（QA：验证固定高度无衰减）
+let prevIdleVelY = 0;
+let gameplayPeaks = [];   // 对局弹跳每拍峰值记录（QA：验证固定高度无衰减）
+let prevPlayVelY = 0;
+function idleBounce(dt) {
+  velY += GRAVITY_Y * dt;
+  ballY += velY * dt;
+  if (ballY <= floorContact) {
+    ballY = floorContact;
+    velY = fixedTakeoffVelocity();   // 固定高度：每次弹跳施加完全一致的初速，不递减
+  }
+  if (prevIdleVelY >= 0 && velY < 0) idlePeaks.push(ballY);
+  prevIdleVelY = velY;
+}
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now() / 1000;
+  let dt = now - lastTime;
+  lastTime = now;
+  dt = Math.min(dt, 0.1);   // 上限放宽：低帧率设备节奏一致（仍防切页跳变）
+  t += dt;
+
+  updateBgDecor(dt);        // 背景装饰持续缓慢上浮（所有状态）
+
+  if (victoryOverlay.style.display === 'flex' || gameOverOverlay.style.display === 'flex') {
+    drawScene();
+    return;
+  }
+
+  // 颜色平滑过渡（0.2s）与 Miss 闪红：始终推进（视觉层，不依赖单局状态）
+  if (ballColorTween) {
+    ballColorTween.t = Math.min(1, ballColorTween.t + dt / COLOR_CHANGE_SECONDS);
+    const f = ballColorTween;
+    ballRGB = [
+      Math.round(f.from[0] + (f.to[0] - f.from[0]) * f.t),
+      Math.round(f.from[1] + (f.to[1] - f.from[1]) * f.t),
+      Math.round(f.from[2] + (f.to[2] - f.from[2]) * f.t)
+    ];
+    if (f.t >= 1) ballColorTween = null;
+  }
+  if (missFlashT > 0) missFlashT -= dt;
+
+  // 标题阶段：待机弹跳（不判定、不滚动）
+  if (!roundActive) {
+    if (dying) updateDeath(dt);
+    else idleBounce(dt);
+    drawScene();
+    return;
+  }
+
+  // X 移动：目标恒为轨道中心，逐格切换后停留不回中
+  if (!dying && !winning) {
+    ballXTarget = nearestLaneCenter(ballXTarget);
+    const factor = 1 - Math.pow(1 - LERP_SMOOTHNESS, dt * 60);
+    ballX += (ballXTarget - ballX) * factor;
+  }
+  // 移动拖尾：仅横向位移时生成
+  const moveDx = Math.abs(ballX - ballXPrev);
+  ballXPrev = ballX;
+  if (!dying && moveDx > 0.02) spawnTrailParticles(moveDx > 0.45);
+
+  // Y 弹跳
+  if (!dying && !winning) {
+    velY += GRAVITY_Y * dt;
+    ballY += velY * dt;
+  }
+  if (prevPlayVelY >= 0 && velY < 0) gameplayPeaks.push(ballY);   // 对局每拍峰值（QA）
+  prevPlayVelY = velY;
+
+  // 落地判定：同色=通过，异色=失败，空格/空档=安全
+  if (!dying && !winning && !won) {
+    if (ballY <= floorContact && velY < 0) {
+      ballY = floorContact;
+      resolveLanding();
+      if (!dying) {
+        velY = fixedTakeoffVelocity();   // 固定高度：每次落地恢复完全一致的初速
+        onLandUpdateVelZ();
+      }
+    }
+  } else if (dying) {
+    updateDeath(dt);
+  }
+
+  // 胜利 / 黑洞
+  if (winning) {
+    updateWin(dt);
+  } else if (blackHoleActive) {
+    updateBlackHole(dt);
+    checkBlackHoleCollision();
+    if (!winning && targetDistance !== null && totalDistance >= targetDistance) {
+      winning = true;
+      winTimer = 0;
+      velZ = 0;
+      hideCombo();
+      targetDistance = totalDistance;
+    }
+  }
+
+  // 轨道滚动（与节拍同源）
+  updateTrack(velZ * dt);
+
+  updateLandEffects(dt);
+  updateParticles(dt);
+  updateDistanceUI();
+  drawScene();
+}
+
+/* ================= 启动流程 ================= */
+const startGate = document.getElementById('startGate');
+const startBtn = document.getElementById('startBtn');
+
+/* ================= 调试钩子（供 QA 使用） ================= */
+window.__rhythmDebug = {
+  getLevel: getLevel,
+  getState: function () {
+    return {
+      ballX: ballX,
+      ballXTarget: ballXTarget,
+      laneIndex: laneIndexFromX(ballX) + HALF_LANES,
+      ballY: ballY,
+      velY: velY,
+      velZ: velZ,
+      hitCount: hitCount,
+      deathCount: deathCount,
+      landingCount: landingCount,
+      totalDistance: totalDistance,
+      dying: dying,
+      winning: winning,
+      won: won,
+      roundActive: roundActive,
+      ballColorKey: ballColorKey,
+      activeColor: activeColor,
+      blackHoleActive: blackHoleActive,
+      boostFly: boostFly,
+      landingTargetRow: landingTargetRow ? { type: landingTargetRow.type, z: landingTargetRow.z } : null,
+      pendingLane: laneIndexFromX(ballXTarget) + HALF_LANES,
+      validLanes: validLanesForRow(landingTargetRow),
+      lastLandingAligned: lastLandingAligned,
+      lastLandingDrift: lastLandingDrift,
+      idlePeaks: idlePeaks.slice(),
+      gameplayPeaks: gameplayPeaks.slice(),
+      deathLog: deathLog.slice(),
+      spawnedRows: spawnedRows,
+      chartBeats: CONFIG.TRACK.beats,
+      landParticleCount: landParticles.length,
+      trailParticleCount: trailParticles.length,
+      trailSpawnCount: trailSpawnCount
+    };
+  },
+  getAudio: function () {
+    return {
+      src: rhythmBgm ? rhythmBgm.src : null,
+      playing: rhythmBgm ? (!rhythmBgm.paused && !rhythmBgm.ended) : false,
+      currentTime: rhythmBgm ? rhythmBgm.currentTime : null,
+      audioReady: audioReady,
+      volume: rhythmBgm ? rhythmBgm.volume : null,
+      muted: !readMusicOn()
+    };
+  },
+  getNpcState: function () {
+    return {
+      active: !!npcLines,
+      idx: npcIdx,
+      line: npcLines ? npcLines[npcIdx] : null,
+      lines: npcLines ? npcLines.slice() : []
+    };
+  },
+  skipDialogue: npcFinishNow,
+  forceWin: function () { if (dying || winning) return; winning = true; winTimer = 1.6; },
+  forceLose: function () { if (dying || winning) return; triggerDeath('force'); },
+  reset: resetGame,
+  setBallX: function (x) { ballXTarget = nearestLaneCenter(x); ballX = ballXTarget; },
+  moveLane: moveLane,
+  setBallColor: setBallColor,
+  getMismatchSquare: getMismatchSquare,
+  debugPlaceRow: function (type, colors, aheadIndex) {
+    // 仅 QA：把前方第 aheadIndex 行（默认最近）替换为指定类型/颜色，供确定性判定测试
+    const ahead = aheadRows();
+    let target = null;
+    if (aheadIndex === undefined || aheadIndex === 0) {
+      // 默认替换「实际下一落地行」（含加速飞行目标），避免飞行中替换错行
+      target = landingTargetRow || ahead[0] || null;
+    } else {
+      target = ahead[aheadIndex] || null;
+    }
+    let row;
+    if (type === 1) row = createType1(0);
+    else if (type === 2) row = createType2(0);
+    else if (type === 3) row = createType3(0);
+    else row = createType4(0);
+    if (colors && colors.length && row.blocks.length === colors.length) {
+      row.blocks.forEach(function (b, i) { b.colorKey = colors[i]; });
+    } else if (colors && colors.length && row.blocks.length === 1) {
+      row.blocks[0].colorKey = colors[0];
+    }
+    if (target) {
+      row.z = target.z;
+      for (let i = trackRows.length - 1; i >= 0; i--) {
+        if (trackRows[i].z === target.z) {
+          releaseRow(trackRows[i]);
+          trackRows.splice(i, 1);
+        }
+      }
+      if (landingTargetRow === target || landingTargetRow === null) landingTargetRow = row;
+    }
+    trackRows.push(row);
+    return { z: row.z, blocks: row.blocks.map(function (b) { return { x: b.x, colorKey: b.colorKey }; }) };
+  },
+  scanConnectivity: function () {
+    // QA：按落地顺序扫描连通性——2/3 块行必含当前长轨色，长轨衔接行含下一长轨色
+    const violations = [];
+    let scanColor = null;
+    for (let i = 0; i < trackRows.length; i++) {
+      const row = trackRows[i];
+      if (row.type === 1) {
+        const c = row.blocks[0].colorKey;
+        const prev = i > 0 ? trackRows[i - 1] : null;
+        if (prev && prev.type === 3 && !prev.blocks.some(function (b) { return b.colorKey === c; })) {
+          violations.push({ index: i - 1, type: 'junction', msg: 'prev type3 missing next long color ' + c });
+        }
+        scanColor = c;
+      } else if (row.type === 2 || row.type === 3) {
+        if (scanColor && !row.blocks.some(function (b) { return b.colorKey === scanColor; })) {
+          violations.push({ index: i, type: 'deadend', msg: 'row ' + row.type + ' missing activeColor ' + scanColor });
+        }
+      }
+    }
+    return { rows: trackRows.length, violations: violations };
+  },
+  debugRows: function () {
+    // QA 诊断：当前轨道行快照（type/z）
+    return trackRows.map(function (r) { return { type: r.type, z: +r.z.toFixed(3) }; });
+  },
+  debugLtrIndex: function () {
+    return landingTargetRow ? trackRows.indexOf(landingTargetRow) : -2;   // -2=null, -1=游离
+  },
+  forceFinish: function () {
+    // QA：把前方最近一行替换为终点行（落地即通关），供端到端验证收尾
+    const ahead = aheadRows();
+    const target = ahead[0] || null;
+    const row = createType1(0);
+    row.finish = true;
+    finishRow = row;
+    if (target) {
+      row.z = target.z;
+      for (let i = trackRows.length - 1; i >= 0; i--) {
+        if (trackRows[i].z === target.z) {
+          releaseRow(trackRows[i]);
+          trackRows.splice(i, 1);
+        }
+      }
+      if (landingTargetRow === target || landingTargetRow === null) landingTargetRow = row;
+    }
+    trackRows.push(row);
+    if (!blackHoleActive) spawnBlackHole(row.z - 3);
+    return { z: row.z };
+  },
+  getChartProgress: function () {
+    return {
+      spawnedRows: spawnedRows,
+      totalRows: CONFIG.TRACK.beats + 1,
+      beatStep: beatStep,
+      seconds: beatStep * (60 / CONFIG.TRACK.bpm)
+    };
+  },
+  getBgSample: function () {
+    // QA：天空区（顶部 8% 处）像素色，验证浅天蓝渐变生效
+    try {
+      const px = Math.max(0, Math.min(canvas.width - 1, Math.round((W / 2) * DPR)));
+      const py = Math.max(0, Math.min(canvas.height - 1, Math.round((H * 0.08) * DPR)));
+      const d = ctx.getImageData(px, py, 1, 1).data;
+      return { r: d[0], g: d[1], b: d[2] };
+    } catch (e) { return null; }
+  },
+  getDecorState: function () {
+    const first = bgDecor.length ? { type: bgDecor[0].type, y: bgDecor[0].y } : null;
+    return { count: bgDecor.length, first: first, ys: bgDecor.map(function (d) { return +d.y.toFixed(1); }) };
+  },
+  getBeats: function () {
+    return { times: beatTimes.slice(), ready: beatReady, fallback: beatFallback };
+  },
+  forceBeats: function () {
+    beatFallback = true;
+    const interval = 60 / BEAT_BPM;
+    const dur = (rhythmBgm && isFinite(rhythmBgm.duration)) ? rhythmBgm.duration : 150;
+    beatTimes = [];
+    for (let tt = 0; tt <= dur; tt += interval) beatTimes.push(tt);
+    beatReady = true;
+    applyBeatPhysics();
+    updateStartBtnReady();
+  },
+  getLanes: function () { return LANE_CENTERS.slice(); },
+  nearestLane: function (x) { return nearestLaneCenter(x); },
+  getSnap: function () { return { lane: laneIndexFromX(ballX) + HALF_LANES, target: ballXTarget }; },
+  getBallColor: function () {
+    return { key: ballColorKey, hex: rgbToHex(ballRGB), tweening: !!ballColorTween };
+  }
+};
+
+/* ================= 启动 ================= */
+resize();
+generateInitialRows();
+npcPlay(CONFIG_EXT.npcIntro, function () {
+  startGate.style.display = 'block';
+  updateStartBtnReady();
+});
+startBtn.addEventListener('click', function () {
+  if (!beatReady) return;   // 节拍检测完成前不可开始
+  startGate.style.display = 'none';
+  resetGame();
+  playRoundBgm();
+});
+ensureRhythmBgm();
+setTimeout(detectBeats, 0);   // 后台节拍检测，不阻塞 UI
+animate();
+
+  </script>
+</body>
+</html>

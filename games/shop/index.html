@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>果冻扑克馆</title>
+  <link rel="stylesheet" href="../../css/common.css">
+  <style>
+    [hidden] { display: none !important; }
+    html, body { height: 100%; overflow: hidden; margin: 0; background: #faf8f5; }
+    body {
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      color: #1a1a1a;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    #scene {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      display: block; z-index: 0; touch-action: none;
+    }
+
+    /* 顶部 HUD */
+    .hud {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      z-index: 50; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+      pointer-events: none;
+    }
+    .chip {
+      display: flex; align-items: center; gap: 5px;
+      background: #fff; border: 1.5px solid #1a1a1a; border-radius: 6px;
+      padding: 4px 14px; font-size: 14px; font-weight: 700;
+      box-shadow: 2px 2px 0 rgba(26,26,26,0.12); white-space: nowrap;
+    }
+    .chip b { color: #4a90e2; }
+    .chip .gold { color: #d9a013; }
+
+    /* 左上：客人面板 */
+    .guest-panel {
+      position: fixed; top: 64px; left: 14px; z-index: 55;
+      width: 224px; background: #fff; border: 1.5px solid #1a1a1a; border-radius: 10px;
+      padding: 8px 10px 10px; box-shadow: 3px 4px 0 rgba(26,26,26,0.14);
+    }
+    .gp-portraits { display: flex; align-items: flex-end; justify-content: center; gap: 6px; }
+    .gp-portraits canvas { display: block; }
+    .gp-name { text-align: center; font-size: 14px; font-weight: 800; margin-top: 2px; }
+    .gp-info { margin-top: 5px; font-size: 12px; line-height: 1.7; }
+    .gp-info b { color: #4a90e2; }
+    .gp-info .rule { color: #c0392b; }
+    .gp-portraits .happy { animation: gpHappy 0.5s ease-in-out; }
+    .gp-portraits .sad { animation: gpSad 0.6s ease-in-out; }
+    @keyframes gpHappy { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-7px); } }
+    @keyframes gpSad { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-3px); } }
+
+    /* 左上：喵店长提示框 */
+    .cat-tip {
+      position: fixed; top: 258px; left: 14px; z-index: 55;
+      width: 224px; background: #fff; border: 2px solid #1a1a1a; border-radius: 10px;
+      padding: 8px 11px 10px; box-shadow: 3px 4px 0 rgba(26,26,26,0.16); cursor: pointer;
+      animation: tipIn 0.3s cubic-bezier(0.4,0,0.2,1);
+    }
+    .cat-tip-head {
+      display: inline-block; border: 1.5px solid #1a1a1a; border-radius: 5px;
+      padding: 0 8px; font-size: 11px; font-weight: 800; color: #e67e22; margin-bottom: 4px;
+    }
+    .cat-tip-text { font-size: 14px; font-weight: 700; line-height: 1.6; }
+    @keyframes tipIn { from { transform: translateY(-8px); opacity: 0; } }
+
+    /* 右上：牌型参考表 */
+    .ref-table {
+      position: fixed; top: 64px; right: 14px; z-index: 55;
+      width: 196px; max-height: calc(100vh - 110px); overflow-y: auto;
+      background: rgba(250,248,245,0.88); border: 1.5px solid #1a1a1a; border-radius: 10px;
+      padding: 8px 10px; box-shadow: 3px 4px 0 rgba(26,26,26,0.12);
+      pointer-events: none;
+    }
+    .ref-title { font-size: 12px; font-weight: 800; letter-spacing: 1px; text-align: center; margin-bottom: 5px; }
+    .ref-row {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px dashed #ddd; padding: 3px 0; font-size: 11px;
+    }
+    .ref-row:last-child { border-bottom: none; }
+    .ref-row .rn { font-weight: 800; }
+    .ref-row .rm { color: #4a90e2; font-weight: 800; }
+    .ref-row .re { color: #999; font-size: 10px; }
+
+    /* 中央：出牌展示区 */
+    .play-area {
+      position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%);
+      z-index: 40; width: min(520px, calc(100% - 240px));
+      min-width: 300px; text-align: center; pointer-events: none;
+    }
+    .hand-name { font-size: 34px; font-weight: 900; letter-spacing: 2px; color: #4a90e2; min-height: 1.2em; text-shadow: 2px 2px 0 rgba(26,26,26,0.1); }
+    .hand-name .hm { font-size: 20px; color: #1a1a1a; }
+    .played-cards { display: flex; justify-content: center; gap: 6px; margin: 10px 0; min-height: 86px; }
+    .played-cards .pcard { width: 56px; height: 80px; filter: drop-shadow(0 3px 0 rgba(26,26,26,0.15)); }
+    .score-big { font-size: 40px; font-weight: 900; color: #d9a013; min-height: 1.2em; }
+
+    /* 底部手牌 */
+    .hand-wrap {
+      position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+      z-index: 60; width: min(700px, calc(100% - 24px));
+      display: flex; gap: 7px; justify-content: center; align-items: flex-end;
+      overflow-x: auto; padding: 10px 6px;
+    }
+    .hand-card {
+      position: relative; flex: 0 0 auto; width: 64px; height: 92px;
+      background: #fff; border: 2px solid #1a1a1a; border-radius: 8px;
+      cursor: pointer; padding: 0; font-family: inherit;
+      box-shadow: 2px 3px 0 rgba(26,26,26,0.16);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .hand-card canvas { width: 100%; height: 100%; display: block; border-radius: 6px; }
+    .hand-card:hover:not(:disabled) { transform: translateY(-12px); box-shadow: 3px 7px 0 rgba(26,26,26,0.18); }
+    .hand-card.selected {
+      border-color: #d9a013;
+      box-shadow: 0 0 0 2px #d9a013, 3px 6px 0 rgba(26,26,26,0.18);
+      transform: translateY(-16px);
+    }
+    .hand-card:disabled { cursor: default; }
+    .hand-empty { color: #c9c4be; font-size: 13px; font-weight: 700; padding: 30px 0; }
+
+    /* 右下：出牌 */
+    .play-controls {
+      position: fixed; right: 14px; bottom: 14px; z-index: 60;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .plays-left {
+      background: #fff; border: 1.5px solid #1a1a1a; border-radius: 6px;
+      padding: 3px 12px; font-size: 13px; font-weight: 800;
+      box-shadow: 2px 2px 0 rgba(26,26,26,0.12);
+    }
+    .plays-left b { color: #4a90e2; }
+    .pile-info {
+      background: #fff; border: 1.5px solid #1a1a1a; border-radius: 6px;
+      padding: 3px 12px; font-size: 12px; font-weight: 700;
+      box-shadow: 2px 2px 0 rgba(26,26,26,0.12); text-align: center;
+    }
+    .pile-info b { color: #4a90e2; }
+    .rule-btn {
+      position: fixed; left: 14px; bottom: 14px; z-index: 60;
+      width: 46px; height: 46px;
+      display: flex; align-items: center; justify-content: center;
+      background: #fff; border: 1.5px solid #1a1a1a; border-radius: 8px;
+      font-size: 24px; font-weight: 900; color: #4a90e2; cursor: pointer; font-family: inherit;
+      box-shadow: 2px 3px 0 rgba(26,26,26,0.14);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .rule-btn:hover { transform: translateY(-2px); box-shadow: 3px 5px 0 rgba(26,26,26,0.16); }
+    .rule-modal { max-width: 460px; text-align: left; }
+    .rule-modal h2 { text-align: center; }
+    .rule-content { max-height: 55vh; overflow-y: auto; font-size: 13px; line-height: 1.75; }
+    .rule-content h4 { margin: 12px 0 4px; font-size: 14px; color: #4a90e2; }
+    .rule-content p { margin: 4px 0; color: #444; }
+    .rule-content table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
+    .rule-content th, .rule-content td { border: 1px solid #ddd; padding: 3px 6px; text-align: center; }
+    .rule-content ul.guest-list { margin: 4px 0; padding-left: 18px; color: #444; }
+
+    /* 弹层 */
+    .modal-mask {
+      position: fixed; inset: 0; z-index: 500;
+      background: rgba(26,26,26,0.30);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .modal {
+      background: #faf8f5; border: 2px solid #1a1a1a; border-radius: 12px;
+      box-shadow: 5px 7px 0 rgba(26,26,26,0.2);
+      padding: 22px 26px; text-align: center;
+      max-width: 380px; width: calc(100% - 44px);
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 22px; }
+    .modal p { margin: 6px 0 14px; font-size: 14px; color: #555; line-height: 1.7; }
+    .modal p b { color: #1a1a1a; }
+    .modal .breakdown { text-align: left; font-size: 13px; line-height: 1.8; background: #fff; border: 1.5px solid #1a1a1a; border-radius: 8px; padding: 10px 14px; margin: 8px 0 14px; }
+    .modal-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+    /* 分数飞向总分 */
+    .fly-score {
+      position: fixed; z-index: 300; font-size: 22px; font-weight: 900; color: #d9a013;
+      pointer-events: none; text-shadow: 1px 1px 0 #fff;
+      transition: transform 0.6s cubic-bezier(0.2,0.8,0.3,1), opacity 0.55s ease-in;
+    }
+    .total-pop { animation: totalPop 0.35s ease-out; }
+    @keyframes totalPop { 0% { transform: scale(1.5); color: #4a90e2; } 100% { transform: scale(1); } }
+
+    @media (max-width: 760px) {
+      .hud { top: 58px; gap: 6px; }
+      .chip { font-size: 12px; padding: 3px 9px; }
+      .guest-panel { top: 58px; left: 8px; width: 168px; padding: 6px 8px; }
+      .gp-portraits canvas { transform: scale(0.8); transform-origin: bottom center; }
+      .gp-info { font-size: 11px; }
+      .cat-tip { top: 258px; left: 8px; width: 168px; }
+      .cat-tip-text { font-size: 12px; }
+      .ref-table { top: 58px; right: 8px; width: 148px; padding: 6px 8px; }
+      .ref-row { font-size: 10px; }
+      .play-area { top: 42%; width: calc(100% - 220px); min-width: 220px; }
+      .hand-name { font-size: 24px; }
+      .score-big { font-size: 28px; }
+      .played-cards .pcard { width: 44px; height: 64px; }
+      .hand-card { width: 52px; height: 76px; }
+      .play-controls { right: 8px; bottom: 10px; }
+      .rule-btn { left: 8px; bottom: 108px; width: 40px; height: 40px; font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- 顶部 HUD -->
+  <div class="hud">
+    <div class="chip">客人 <b id="guestEl">1</b>/6</div>
+    <div class="chip">总分 <b id="totalEl">0</b></div>
+    <div class="chip">金币 <b class="gold" id="goldEl">0</b></div>
+  </div>
+
+  <!-- 左上：客人面板 + 喵店长提示 -->
+  <div class="guest-panel" id="guestPanel">
+    <div class="gp-portraits" id="gpPortraits">
+      <canvas id="guestPortrait" width="96" height="96"></canvas>
+      <canvas id="catPortrait" width="72" height="72"></canvas>
+    </div>
+    <div class="gp-name" id="guestNameEl"></div>
+    <div class="gp-info" id="guestInfo"></div>
+  </div>
+  <div class="cat-tip" id="catTip" hidden>
+    <div class="cat-tip-head">喵店长</div>
+    <div class="cat-tip-text" id="catTipText"></div>
+  </div>
+
+  <!-- 右上：牌型参考表 -->
+  <div class="ref-table" id="refTable">
+    <div class="ref-title">牌型得分参考</div>
+    <div id="refRows"></div>
+  </div>
+
+  <!-- 中央：出牌展示 -->
+  <div class="play-area">
+    <div class="hand-name" id="handName"></div>
+    <div class="played-cards" id="playedCards"></div>
+    <div class="score-big" id="scoreBig">0</div>
+  </div>
+
+  <!-- 底部手牌 -->
+  <div class="hand-wrap" id="handWrap"></div>
+
+  <!-- 右下：出牌 -->
+  <div class="play-controls">
+    <div class="pile-info">牌库 <b id="deckEl">0</b> · 弃牌 <b id="discardEl">0</b></div>
+    <div class="plays-left">出牌剩 <b id="playsEl">3</b> · 弃牌剩 <b id="discardsEl">2</b></div>
+    <button class="gc-btn primary" id="playBtn" disabled>出牌</button>
+    <button class="gc-btn" id="discardBtn" disabled>弃牌</button>
+  </div>
+
+  <!-- 左下：规则按钮 -->
+  <button class="rule-btn" id="ruleBtn" aria-label="游戏规则" title="游戏规则">?</button>
+
+  <!-- 弹层 -->
+  <div class="modal-mask" id="resultMask" hidden>
+    <div class="modal">
+      <h2 id="resultTitle"></h2>
+      <p id="resultText"></p>
+      <div class="breakdown" id="resultBreakdown" hidden></div>
+      <div class="modal-actions">
+        <button class="gc-btn primary" id="resultBtn">继续</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-mask" id="winMask" hidden>
+    <div class="modal">
+      <h2>🎉 扑克馆完美收官！</h2>
+      <p id="winText"></p>
+      <div class="modal-actions">
+        <button class="gc-btn primary" id="winBtn">收下经营徽章碎片</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-mask" id="lockMask" hidden>
+    <div class="modal">
+      <h2>🔒 果冻扑克馆</h2>
+      <p>你还没通关果冻防线哦！先去花园里收获食材吧～</p>
+      <div class="modal-actions">
+        <button class="gc-btn" id="lockBackBtn">返回大厅</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-mask" id="ruleMask" hidden>
+    <div class="modal rule-modal">
+      <h2>📖 游戏规则</h2>
+      <div class="rule-content" id="ruleContent"></div>
+      <div class="modal-actions">
+        <button class="gc-btn primary" id="ruleCloseBtn">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/common.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    var GC = window.GameCommon;
+    function $(s) { return document.querySelector(s); }
+
+    /* ================= CONFIG：所有数值集中在这里 ================= */
+    var CONFIG = {
+      HAND_MAX: 8,
+      INITIAL_HAND: 8,
+      PLAYS: 3,
+      DISCARDS_PER_GUEST: 2,
+      FAIL_PENALTY: 20,
+      SCORE_ANIM_MS: 300,
+      FLY_MS: 650,
+      SUITS: {
+        heart: { sym: '♥', color: '#e74c3c' },
+        diamond: { sym: '♦', color: '#e74c3c' },
+        spade: { sym: '♠', color: '#1a1a1a' },
+        club: { sym: '♣', color: '#1a1a1a' }
+      },
+      HAND_TYPES: [
+        { id: 'high',         name: '高牌',   mul: 1,  ex: '7' },
+        { id: 'pair',         name: '一对',   mul: 2,  ex: 'A A' },
+        { id: 'two_pair',     name: '两对',   mul: 4,  ex: 'A A 3 3' },
+        { id: 'three',        name: '三条',   mul: 6,  ex: 'A A A' },
+        { id: 'straight',     name: '顺子',   mul: 8,  ex: '5 6 7 8 9' },
+        { id: 'flush',        name: '同花',   mul: 10, ex: '♥5 7 9 J K' },
+        { id: 'full_house',   name: '葫芦',   mul: 12, ex: 'A A A 3 3' },
+        { id: 'four',         name: '四条',   mul: 16, ex: 'A A A A' },
+        { id: 'straight_flush', name: '同花顺', mul: 20, ex: '♥5 6 7 8 9' }
+      ],
+      GUESTS: [
+        { name: '普通团子', target: 100, plays: 3, handMax: 8, color: '#e6e2f2', rule: '无特殊规则' },
+        { name: '着急团子', target: 80,  plays: 2, handMax: 8, mul: 1.5, color: '#dcd7ee', rule: '所有牌型得分×1.5，出牌机会只有2次' },
+        { name: '富态团子', target: 150, plays: 3, handMax: 10, initialHand: 10, color: '#efeaf7', scale: 1.22, rule: '每次出牌前额外抽2张牌（手牌上限10）' },
+        { name: '挑剔团子', target: 120, plays: 3, handMax: 8, minCards: 3, color: '#d6d0ea', rule: '必须一次打出至少3张牌' },
+        { name: '糖豆迷',   target: 150, plays: 3, handMax: 8, initialHand: 6, color: '#e8e3f5', rule: '初始手牌只有6张' },
+        { name: '美食家',   target: 250, plays: 2, handMax: 8, mul: 2, color: '#cfc7e6', scale: 1.22, boss: true, rule: '所有牌型得分×2，出牌机会只有2次' }
+      ],
+      CAT: {
+        rules: [
+          '欢迎光临果冻扑克馆！我是喵店长～',
+          '每回合发8张手牌，选1-5张组成扑克牌型得分。',
+          '3次出牌机会内总分达到客人目标就成功！',
+          '手牌不好就选牌后点「弃牌」换新的，每位客人可弃2次！',
+          '牌型越大倍率越高，参考表在右上角～'
+        ],
+        firstPlay: '第一次出牌！顺子、同花、葫芦倍率更高，尽量凑大牌哦～',
+        boss: '最后一位是美食家大人！目标250分，只有2次机会，牌型得分×2！'
+      }
+    };
+
+    /* ================= 状态 ================= */
+    var unlocked = false;
+    var state = 'locked'; // locked | playing | result | win
+    var modalOpen = false;
+    var gi = 0;
+    var gold = 0;
+    var total = 0;
+    var playsLeft = CONFIG.PLAYS;
+    var discardsLeft = CONFIG.DISCARDS_PER_GUEST;
+    var hand = [];
+    var deck = [];
+    var discard = [];
+    var selectedIndices = [];
+    var guest = null;
+    var lastPlay = null; // { cards, handId, handName, mul, score }
+    var guestMood = 'normal'; // normal | happy | sad
+    var firstPlayDone = false;
+    var catTimer = null;
+    var now = 0;
+
+    /* ================= 画布 ================= */
+    var canvas = $('#scene');
+    var c = canvas.getContext('2d');
+    var W = 0, H = 0, DPR = 1;
+    function resize() {
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      W = canvas.clientWidth;
+      H = canvas.clientHeight;
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    /* ================= 手绘工具 ================= */
+    function rnd(seed) { var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+    function wobX(seed, amp) { return (rnd(seed) - 0.5) * amp; }
+    function blobPath(x, y, r, n, amp, seed) {
+      var pts = n || 10;
+      c.beginPath();
+      for (var i = 0; i <= pts; i++) {
+        var a = i / pts * Math.PI * 2;
+        var rr = r + wobX(seed + i * 7.13, amp || 1) * r * 0.12;
+        var px = x + Math.cos(a) * rr;
+        var py = y + Math.sin(a) * rr;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.closePath();
+    }
+    function wobRect(x, y, w, h, seed) {
+      c.beginPath();
+      c.moveTo(x + wobX(seed + 1, 2), y + wobX(seed + 2, 1.5));
+      c.lineTo(x + w + wobX(seed + 3, 2), y + wobX(seed + 4, 1.5));
+      c.lineTo(x + w + wobX(seed + 5, 2), y + h + wobX(seed + 6, 1.5));
+      c.lineTo(x + wobX(seed + 7, 2), y + h + wobX(seed + 8, 1.5));
+      c.closePath();
+    }
+    function star2(cx2, x, y, r) {
+      cx2.beginPath();
+      for (var i = 0; i < 8; i++) {
+        var rr = i % 2 === 0 ? r : r * 0.42;
+        var a = i / 8 * Math.PI * 2 - Math.PI / 2;
+        var px = x + Math.cos(a) * rr;
+        var py = y + Math.sin(a) * rr;
+        if (i === 0) cx2.moveTo(px, py); else cx2.lineTo(px, py);
+      }
+      cx2.closePath();
+      cx2.stroke();
+    }
+
+    function rankName(r) { return r === 1 ? 'A' : r === 11 ? 'J' : r === 12 ? 'Q' : r === 13 ? 'K' : String(r); }
+
+    /* ================= 扑克牌绘制 ================= */
+    function drawCardFace(cx2, card, w, h) {
+      cx2.save();
+      cx2.strokeStyle = '#1a1a1a';
+      cx2.lineWidth = 1.5;
+      cx2.lineJoin = 'round';
+      cx2.fillStyle = '#fff';
+      wobRectC(cx2, 1, 1, w - 2, h - 2, card.rank * 3 + 7);
+      cx2.fill();
+      cx2.stroke();
+      var suit = CONFIG.SUITS[card.suit];
+      var col = suit.color;
+      cx2.fillStyle = col;
+      cx2.font = '800 ' + Math.round(w * 0.24) + 'px system-ui, sans-serif';
+      cx2.textAlign = 'left';
+      cx2.textBaseline = 'top';
+      cx2.fillText(rankName(card.rank), w * 0.1, h * 0.07);
+      cx2.font = '800 ' + Math.round(w * 0.2) + 'px system-ui, sans-serif';
+      cx2.textAlign = 'right';
+      cx2.textBaseline = 'bottom';
+      cx2.fillText(suit.sym, w * 0.9, h * 0.93);
+      cx2.textAlign = 'center';
+      cx2.textBaseline = 'middle';
+      cx2.font = '800 ' + Math.round(w * 0.42) + 'px system-ui, sans-serif';
+      cx2.fillText(suit.sym, w / 2, h * 0.56);
+      cx2.restore();
+    }
+    function wobRectC(cx2, x, y, w, h, seed) {
+      cx2.beginPath();
+      cx2.moveTo(x + wobX(seed + 1, 2), y + wobX(seed + 2, 1.5));
+      cx2.lineTo(x + w + wobX(seed + 3, 2), y + wobX(seed + 4, 1.5));
+      cx2.lineTo(x + w + wobX(seed + 5, 2), y + h + wobX(seed + 6, 1.5));
+      cx2.lineTo(x + wobX(seed + 7, 2), y + h + wobX(seed + 8, 1.5));
+      cx2.closePath();
+    }
+
+    /* ================= 牌堆 ================= */
+    function shuffle(a) {
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return a;
+    }
+    function buildDeck() {
+      var d = [];
+      for (var r = 1; r <= 13; r++) {
+        ['heart', 'diamond', 'spade', 'club'].forEach(function (s) {
+          d.push({ rank: r, suit: s });
+        });
+      }
+      return shuffle(d);
+    }
+    function drawTo(limit) {
+      while (hand.length < limit) {
+        if (!deck.length) {
+          if (!discard.length) break;
+          deck = shuffle(discard);
+          discard = [];
+        }
+        hand.push(deck.pop());
+      }
+    }
+    function handCap() { return guest ? (guest.handMax || CONFIG.HAND_MAX) : CONFIG.HAND_MAX; }
+
+    /* ================= 牌型识别 ================= */
+    function evalHand(cards) {
+      var sum = 0;
+      var rankCounts = {};
+      var suits = [];
+      for (var i = 0; i < cards.length; i++) {
+        sum += cards[i].rank;
+        rankCounts[cards[i].rank] = (rankCounts[cards[i].rank] || 0) + 1;
+        suits.push(cards[i].suit);
+      }
+      var n = cards.length;
+      var counts = [];
+      for (var k in rankCounts) counts.push(rankCounts[k]);
+      counts.sort(function (a, b) { return b - a; });
+      var isFlush = n === 5 && suits.every(function (s) { return s === suits[0]; });
+      var sorted = cards.map(function (cd) { return cd.rank; }).sort(function (a, b) { return a - b; });
+      var isStraight = n === 5 && sorted.every(function (r, idx) { return idx === 0 || r === sorted[idx - 1] + 1; });
+      var id = 'high', mul = 1;
+      if (n === 5 && isFlush && isStraight) { id = 'straight_flush'; mul = 20; }
+      else if (counts[0] >= 4) { id = 'four'; mul = 16; }
+      else if (counts[0] === 3 && counts[1] === 2) { id = 'full_house'; mul = 12; }
+      else if (isFlush) { id = 'flush'; mul = 10; }
+      else if (isStraight) { id = 'straight'; mul = 8; }
+      else if (counts[0] === 3) { id = 'three'; mul = 6; }
+      else if (counts[0] === 2 && counts[1] === 2) { id = 'two_pair'; mul = 4; }
+      else if (counts[0] === 2) { id = 'pair'; mul = 2; }
+      return { id: id, mul: mul, sum: sum };
+    }
+    function handMeta(id) {
+      for (var i = 0; i < CONFIG.HAND_TYPES.length; i++) {
+        if (CONFIG.HAND_TYPES[i].id === id) return CONFIG.HAND_TYPES[i];
+      }
+      return CONFIG.HAND_TYPES[0];
+    }
+
+    /* ================= 游戏流程 ================= */
+    function startRun() {
+      gold = 0;
+      gi = 0;
+      firstPlayDone = false;
+      state = 'playing';
+      showCatTip(CONFIG.CAT.rules, function () { startGuest(0); });
+      renderAll();
+    }
+
+    function startGuest(i) {
+      gi = i;
+      var cfg = CONFIG.GUESTS[i];
+      guest = {
+        name: cfg.name,
+        target: cfg.target,
+        plays: cfg.plays,
+        handMax: cfg.handMax || CONFIG.HAND_MAX,
+        mul: cfg.mul || 1,
+        minCards: cfg.minCards || 1,
+        initialHand: cfg.initialHand || CONFIG.INITIAL_HAND,
+        color: cfg.color,
+        scale: cfg.scale || 1,
+        rule: cfg.rule,
+        boss: !!cfg.boss
+      };
+      deck = buildDeck();
+      discard = [];
+      hand = [];
+      selectedIndices = [];
+      total = 0;
+      playsLeft = guest.plays;
+      discardsLeft = CONFIG.DISCARDS_PER_GUEST;
+      lastPlay = null;
+      guestMood = 'normal';
+      drawTo(guest.initialHand);
+      state = 'playing';
+      if (guest.boss) {
+        showCatTip(CONFIG.CAT.boss);
+      }
+      sfx('enter');
+      renderAll();
+    }
+
+    function canPlay() {
+      if (state !== 'playing' || !guest || modalOpen) return false;
+      if (selectedIndices.length < 1 || selectedIndices.length > 5) return false;
+      if (selectedIndices.length < (guest.minCards || 1)) return false;
+      return true;
+    }
+    function canDiscard() {
+      if (state !== 'playing' || !guest || modalOpen) return false;
+      if (selectedIndices.length < 1 || selectedIndices.length > 5) return false;
+      if (discardsLeft <= 0) return false;
+      return true;
+    }
+
+    function discardCards() {
+      if (!canDiscard()) return;
+      var newHand = [];
+      for (var i = 0; i < hand.length; i++) {
+        if (selectedIndices.indexOf(i) !== -1) discard.push(hand[i]);
+        else newHand.push(hand[i]);
+      }
+      hand = newHand;
+      selectedIndices = [];
+      discardsLeft--;
+      drawTo(handCap());
+      sfx('discard');
+      renderAll();
+    }
+
+    function playCards() {
+      if (!canPlay()) return;
+      var cards = selectedIndices.slice().sort(function (a, b) { return a - b; }).map(function (idx) { return hand[idx]; });
+      // 移入弃牌堆
+      var newHand = [];
+      for (var i = 0; i < hand.length; i++) {
+        var cd = hand[i];
+        if (selectedIndices.indexOf(i) !== -1) discard.push(cd);
+        else newHand.push(cd);
+      }
+      hand = newHand;
+      selectedIndices = [];
+      var res = evalHand(cards);
+      var meta = handMeta(res.id);
+      var gm = guest.mul || 1;
+      var score = Math.round(res.sum * res.mul * gm);
+      playsLeft--;
+      total += score;
+      lastPlay = { cards: cards, handId: res.id, handName: meta.name, mul: res.mul, score: score, gm: gm };
+      sfx('play');
+      playDing(res.id);
+      animateScore(score);
+      spawnFly(score);
+      if (!firstPlayDone) {
+        firstPlayDone = true;
+        showCatTip(CONFIG.CAT.firstPlay);
+      }
+      if (total >= guest.target) {
+        guestMood = 'happy';
+        onGuestSuccess();
+        return;
+      }
+      if (playsLeft <= 0) {
+        guestMood = 'sad';
+        onGuestFail();
+        return;
+      }
+      drawTo(handCap());
+      renderAll();
+    }
+
+    function onGuestSuccess() {
+      var reward = Math.floor(guest.target / 10);
+      gold += reward;
+      sfx('success');
+      state = 'result';
+      modalOpen = true;
+      $('#resultTitle').textContent = '达标成功！';
+      $('#resultText').textContent = guest.name + ' 很满意！获得 ' + reward + ' 金币。';
+      $('#resultBreakdown').hidden = true;
+      $('#resultMask').hidden = false;
+      $('#resultBtn').onclick = function () {
+        $('#resultMask').hidden = true;
+        modalOpen = false;
+        nextGuest();
+      };
+      renderGuestPortrait();
+      renderAll();
+    }
+
+    function onGuestFail() {
+      gold = Math.max(0, gold - CONFIG.FAIL_PENALTY);
+      sfx('fail');
+      state = 'result';
+      modalOpen = true;
+      $('#resultTitle').textContent = guest.name + ' 失望地走了…';
+      $('#resultText').textContent = '出牌次数用完，总分未达标。扣 ' + CONFIG.FAIL_PENALTY + ' 金币。';
+      $('#resultBreakdown').hidden = true;
+      $('#resultMask').hidden = false;
+      $('#resultBtn').onclick = function () {
+        $('#resultMask').hidden = true;
+        modalOpen = false;
+        nextGuest();
+      };
+      renderGuestPortrait();
+      renderAll();
+    }
+
+    function nextGuest() {
+      if (gi + 1 >= CONFIG.GUESTS.length) { win(); return; }
+      startGuest(gi + 1);
+    }
+
+    function win() {
+      state = 'win';
+      modalOpen = true;
+      $('#winText').textContent = '6位客人都接待完毕！最终金币：' + gold + '。经营徽章碎片归你啦～';
+      $('#winMask').hidden = false;
+      sfx('success');
+      sfx('success');
+      showCatTip('太厉害了！你是最棒的扑克大师！');
+      renderAll();
+    }
+
+    /* ================= 喵店长提示 ================= */
+    function showCatTip(lines, cb) {
+      var text = Array.isArray(lines) ? lines.join('\n') : lines;
+      var el = $('#catTipText');
+      el.textContent = text;
+      $('#catTip').hidden = false;
+      if (catTimer) clearTimeout(catTimer);
+      var closed = false;
+      function close() {
+        if (closed) return;
+        closed = true;
+        $('#catTip').hidden = true;
+        if (cb) cb();
+      }
+      $('#catTip').onclick = function () { close(); };
+      catTimer = setTimeout(close, Array.isArray(lines) ? 7000 : 4200);
+    }
+
+    /* ================= 动画 ================= */
+    function animateScore(score) {
+      var el = $('#scoreBig');
+      var t0 = performance.now();
+      (function step(ts) {
+        var p = Math.min(1, (ts - t0) / CONFIG.SCORE_ANIM_MS);
+        el.textContent = Math.round(score * p);
+        if (p < 1) requestAnimationFrame(step);
+      })(t0);
+    }
+    function spawnFly(score) {
+      var from = $('#scoreBig').getBoundingClientRect();
+      var to = $('#totalEl').getBoundingClientRect();
+      var f = document.createElement('div');
+      f.className = 'fly-score';
+      f.textContent = '+' + score;
+      f.style.left = (from.left + from.width / 2 - 20) + 'px';
+      f.style.top = (from.top + from.height / 2 - 14) + 'px';
+      document.body.appendChild(f);
+      requestAnimationFrame(function () {
+        f.style.transform = 'translate(' + (to.left + to.width / 2 - from.left - from.width / 2) + 'px,' + (to.top - from.top) + 'px)';
+        f.style.opacity = '0';
+      });
+      setTimeout(function () { f.remove(); }, CONFIG.FLY_MS + 120);
+      var tEl = $('#totalEl');
+      tEl.classList.remove('total-pop');
+      void tEl.offsetWidth;
+      tEl.classList.add('total-pop');
+    }
+
+    /* ================= 音效 ================= */
+    var actx = null;
+    function ac() {
+      if (!actx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        actx = new AC();
+      }
+      if (actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
+      return actx;
+    }
+    function tone(f, dur, type, vol, delay, slide) {
+      var ctx = ac();
+      if (!ctx) return;
+      var t0 = ctx.currentTime + (delay || 0);
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(f, t0);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, slide), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(vol || 0.11, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(t0);
+      o.stop(t0 + dur + 0.06);
+    }
+    function seq(freqs, type, vol, step, start) {
+      for (var i = 0; i < freqs.length; i++) {
+        tone(freqs[i], 0.12, type, vol, (start || 0) + i * (step || 0.08));
+      }
+    }
+    var SFX = {
+      select: function () { tone(660, 0.05, 'square', 0.06); },
+      deselect: function () { tone(420, 0.05, 'square', 0.05); },
+      play: function () { tone(700, 0.08, 'triangle', 0.09, 0, 220); tone(300, 0.06, 'triangle', 0.07, 0.05); },
+      discard: function () { tone(880, 0.07, 'triangle', 0.08, 0, 420); tone(440, 0.06, 'triangle', 0.06, 0.05); },
+      ding: function (tier) { tone(523 + tier * 90, 0.14, 'sine', 0.11); tone((523 + tier * 90) * 1.5, 0.18, 'sine', 0.09, 0.08); },
+      success: function () { seq([523, 659, 784, 1047], 'triangle', 0.1, 0.09); },
+      fail: function () { tone(170, 0.25, 'sawtooth', 0.12, 0, 65); },
+      enter: function () { seq([1568, 1175, 1568], 'sine', 0.06, 0.07); }
+    };
+    function sfx(name) { var fn = SFX[name]; if (fn) { try { fn(); } catch (e) {} } }
+    function playDing(handId) {
+      var tier = 0;
+      for (var i = 0; i < CONFIG.HAND_TYPES.length; i++) if (CONFIG.HAND_TYPES[i].id === handId) tier = i;
+      if (tier > 0) SFX.ding(tier);
+    }
+
+    /* ================= 渲染 ================= */
+    function renderAll() {
+      renderHud();
+      renderHand();
+      renderPlayArea();
+      renderPlayControls();
+      renderGuestPanel();
+    }
+    function renderHud() {
+      $('#guestEl').textContent = Math.min(gi + 1, 6);
+      $('#totalEl').textContent = total;
+      $('#goldEl').textContent = gold;
+    }
+    function renderPlayControls() {
+      $('#playsEl').textContent = Math.max(0, playsLeft);
+      $('#discardsEl').textContent = Math.max(0, discardsLeft);
+      $('#deckEl').textContent = deck.length;
+      $('#discardEl').textContent = discard.length;
+      var btn = $('#playBtn');
+      btn.disabled = !canPlay();
+      btn.textContent = canPlay() ? '出牌' : '出牌';
+      $('#discardBtn').disabled = !canDiscard();
+    }
+    function renderGuestPanel() {
+      $('#guestNameEl').textContent = guest ? guest.name : '';
+      var info = $('#guestInfo');
+      if (guest) {
+        info.innerHTML = '目标 <b>' + guest.target + '</b> 分<br>' +
+          '剩余出牌 <b>' + Math.max(0, playsLeft) + '</b> 次<br>' +
+          '剩余弃牌 <b>' + Math.max(0, discardsLeft) + '</b> 次<br>' +
+          '当前总分 <b>' + total + '</b> / ' + guest.target + '<br>' +
+          '<span class="rule">规则：' + guest.rule + '</span>';
+      } else {
+        info.textContent = '';
+      }
+      renderGuestPortrait();
+      renderCatPortrait();
+    }
+    function renderGuestPortrait() {
+      var cv = $('#guestPortrait');
+      var c2 = cv.getContext('2d');
+      c2.clearRect(0, 0, cv.width, cv.height);
+      c2.setTransform(2, 0, 0, 2, 0, 0);
+      var r = 16 * (guest ? guest.scale || 1 : 1);
+      if (guest) {
+        c2.strokeStyle = '#1a1a1a';
+        c2.lineWidth = 1.5;
+        c2.lineJoin = 'round';
+        blobPath2(c2, 24, 28, r, 9, 1.1, 9);
+        c2.fillStyle = guest.color;
+        c2.fill();
+        c2.stroke();
+        c2.fillStyle = '#1a1a1a';
+        c2.beginPath(); c2.arc(24 - r * 0.34, 28 - r * 0.1, r * 0.14, 0, Math.PI * 2); c2.fill();
+        c2.beginPath(); c2.arc(24 + r * 0.34, 28 - r * 0.1, r * 0.14, 0, Math.PI * 2); c2.fill();
+        if (guestMood === 'happy') {
+          c2.beginPath(); c2.arc(24, 28 + r * 0.18, r * 0.26, 0.1 * Math.PI, 0.9 * Math.PI); c2.stroke();
+        } else if (guestMood === 'sad') {
+          c2.beginPath(); c2.arc(24, 28 + r * 0.5, r * 0.22, 1.15 * Math.PI, 1.85 * Math.PI); c2.stroke();
+          c2.beginPath(); c2.moveTo(24 - r * 0.5, 28 - r * 0.42); c2.lineTo(24 - r * 0.2, 28 - r * 0.28); c2.stroke();
+          c2.beginPath(); c2.moveTo(24 + r * 0.5, 28 - r * 0.42); c2.lineTo(24 + r * 0.2, 28 - r * 0.28); c2.stroke();
+        } else if (guest.boss) {
+          c2.beginPath(); c2.arc(24, 28 + r * 0.18, r * 0.24, 0.1 * Math.PI, 0.9 * Math.PI); c2.stroke();
+          c2.beginPath();
+          c2.moveTo(24 - r * 0.42, 28 - r * 0.95);
+          c2.lineTo(24 - r * 0.25, 28 - r * 1.4);
+          c2.lineTo(24, 28 - r * 1.0);
+          c2.lineTo(24 + r * 0.25, 28 - r * 1.4);
+          c2.lineTo(24 + r * 0.42, 28 - r * 0.95);
+          c2.closePath();
+          c2.fillStyle = '#f4c542';
+          c2.fill();
+          c2.stroke();
+        } else {
+          c2.beginPath(); c2.arc(24, 28 + r * 0.18, r * 0.24, 0.1 * Math.PI, 0.9 * Math.PI); c2.stroke();
+        }
+      }
+      var portraits = $('#gpPortraits');
+      portraits.classList.remove('happy', 'sad');
+      if (guestMood === 'happy') portraits.classList.add('happy');
+      if (guestMood === 'sad') portraits.classList.add('sad');
+    }
+    function blobPath2(cx2, x, y, r, n, amp, seed) {
+      cx2.beginPath();
+      for (var i = 0; i <= n; i++) {
+        var a = i / n * Math.PI * 2;
+        var rr = r + wobX(seed + i * 7.13, amp || 1) * r * 0.12;
+        var px = x + Math.cos(a) * rr;
+        var py = y + Math.sin(a) * rr;
+        if (i === 0) cx2.moveTo(px, py); else cx2.lineTo(px, py);
+      }
+      cx2.closePath();
+    }
+    function renderCatPortrait() {
+      var cv = $('#catPortrait');
+      var c2 = cv.getContext('2d');
+      c2.clearRect(0, 0, cv.width, cv.height);
+      c2.setTransform(2, 0, 0, 2, 0, 0);
+      var r = 14;
+      var x = 18, y = 20;
+      c2.strokeStyle = '#1a1a1a';
+      c2.lineWidth = 1.5;
+      c2.lineJoin = 'round';
+      c2.fillStyle = '#f6c177';
+      c2.beginPath(); c2.moveTo(x - r * 0.75, y - r * 0.9); c2.lineTo(x - r * 0.5, y - r * 1.45); c2.lineTo(x - r * 0.28, y - r * 0.9); c2.closePath(); c2.fill(); c2.stroke();
+      c2.beginPath(); c2.moveTo(x + r * 0.75, y - r * 0.9); c2.lineTo(x + r * 0.5, y - r * 1.45); c2.lineTo(x + r * 0.28, y - r * 0.9); c2.closePath(); c2.fill(); c2.stroke();
+      blobPath2(c2, x, y, r, 10, 1.2, 5);
+      c2.fill();
+      c2.stroke();
+      c2.fillStyle = '#1a1a1a';
+      c2.beginPath(); c2.arc(x - r * 0.34, y - r * 0.12, r * 0.11, 0, Math.PI * 2); c2.fill();
+      c2.beginPath(); c2.arc(x + r * 0.34, y - r * 0.12, r * 0.11, 0, Math.PI * 2); c2.fill();
+      c2.lineWidth = 1.5;
+      c2.beginPath(); c2.arc(x - r * 0.13, y + r * 0.18, r * 0.09, 0.15 * Math.PI, 0.85 * Math.PI); c2.stroke();
+      c2.beginPath(); c2.arc(x + r * 0.13, y + r * 0.18, r * 0.09, 0.15 * Math.PI, 0.85 * Math.PI); c2.stroke();
+      c2.fillStyle = '#fff';
+      c2.beginPath();
+      c2.moveTo(x - r * 0.5, y + r * 0.2);
+      c2.lineTo(x - r * 0.62, y + r * 1.0);
+      c2.lineTo(x + r * 0.62, y + r * 1.0);
+      c2.lineTo(x + r * 0.5, y + r * 0.2);
+      c2.closePath();
+      c2.fill();
+      c2.stroke();
+    }
+    function renderHand() {
+      var wrap = $('#handWrap');
+      wrap.innerHTML = '';
+      if (!hand.length) {
+        var e = document.createElement('div');
+        e.className = 'hand-empty';
+        e.textContent = '没有手牌了…';
+        wrap.appendChild(e);
+        return;
+      }
+      hand.forEach(function (card, idx) {
+        var b = document.createElement('button');
+        b.className = 'hand-card' + (selectedIndices.indexOf(idx) !== -1 ? ' selected' : '');
+        var cv = document.createElement('canvas');
+        cv.width = 128; cv.height = 184;
+        var c2 = cv.getContext('2d');
+        c2.setTransform(2, 0, 0, 2, 0, 0);
+        drawCardFace(c2, card, 64, 92);
+        b.appendChild(cv);
+        b.addEventListener('click', function () { toggleSelect(idx); });
+        b.addEventListener('pointerenter', function (e) { if (e.pointerType && e.pointerType !== 'mouse') return; });
+        wrap.appendChild(b);
+      });
+    }
+    function toggleSelect(idx) {
+      if (state !== 'playing' || modalOpen) return;
+      var pos = selectedIndices.indexOf(idx);
+      if (pos !== -1) {
+        selectedIndices.splice(pos, 1);
+        sfx('deselect');
+      } else {
+        if (selectedIndices.length >= 5) return;
+        selectedIndices.push(idx);
+        sfx('select');
+      }
+      renderAll();
+    }
+    function renderPlayArea() {
+      var pc = $('#playedCards');
+      var hn = $('#handName');
+      var sc = $('#scoreBig');
+      if (!lastPlay) {
+        pc.innerHTML = '';
+        hn.textContent = '';
+        sc.textContent = '0';
+        return;
+      }
+      pc.innerHTML = '';
+      lastPlay.cards.forEach(function (card) {
+        var cv = document.createElement('canvas');
+        cv.className = 'pcard';
+        cv.width = 112; cv.height = 160;
+        var c2 = cv.getContext('2d');
+        c2.setTransform(2, 0, 0, 2, 0, 0);
+        drawCardFace(c2, card, 56, 80);
+        pc.appendChild(cv);
+      });
+      var gm = lastPlay.gm > 1 ? '（客人倍率×' + lastPlay.gm + '）' : '';
+      hn.innerHTML = lastPlay.handName + ' <span class="hm">×' + lastPlay.mul + '</span>' + gm;
+      sc.textContent = lastPlay.score;
+    }
+    function renderRef() {
+      var rows = $('#refRows');
+      rows.innerHTML = '';
+      CONFIG.HAND_TYPES.forEach(function (h) {
+        var r = document.createElement('div');
+        r.className = 'ref-row';
+        r.innerHTML = '<span class="rn">' + h.name + '</span><span class="rm">×' + h.mul + '</span><span class="re">' + h.ex + '</span>';
+        rows.appendChild(r);
+      });
+    }
+    function renderRuleContent() {
+      var html = '';
+      html += '<h4>玩法</h4><p>每位客人有目标分数。从手牌中选择1-5张组成扑克牌型得分，出牌次数内总分达标即成功；失败扣 ' + CONFIG.FAIL_PENALTY + ' 金币（最低0）继续下一位，接待完6位即通关。</p>';
+      html += '<h4>出牌与弃牌</h4><p>点击手牌选中（再次点击取消），点「出牌」结算。每位客人可「弃牌」' + CONFIG.DISCARDS_PER_GUEST + ' 次换新手牌，不耗出牌次数。打出的牌与弃掉的牌都进入弃牌堆，牌堆抽空时洗回。</p>';
+      html += '<h4>牌型得分（点数之和×倍率）</h4><table><tr><th>牌型</th><th>倍率</th><th>示例</th></tr>';
+      CONFIG.HAND_TYPES.forEach(function (h) {
+        html += '<tr><td>' + h.name + '</td><td>×' + h.mul + '</td><td>' + h.ex + '</td></tr>';
+      });
+      html += '</table>';
+      html += '<h4>客人（' + CONFIG.GUESTS.length + '位）</h4><ul class="guest-list">';
+      CONFIG.GUESTS.forEach(function (g, i) {
+        html += '<li>' + (i + 1) + '. ' + g.name + '：目标 ' + g.target + ' 分，出牌 ' + g.plays + ' 次。' + g.rule + '</li>';
+      });
+      html += '</ul>';
+      html += '<h4>金币</h4><p>成功接待客人获得 目标÷10 金币（向下取整）。</p>';
+      $('#ruleContent').innerHTML = html;
+    }
+
+    /* ================= 主循环 ================= */
+    function drawScene() {
+      c.clearRect(0, 0, W, H);
+      c.fillStyle = '#faf8f5';
+      c.fillRect(0, 0, W, H);
+      c.strokeStyle = '#1a1a1a';
+      c.lineWidth = 1.5;
+      // 地板线
+      c.beginPath();
+      c.moveTo(W * 0.02 + wobX(1, 2), H * 0.9 + wobX(2, 2));
+      c.lineTo(W * 0.98 + wobX(3, 2), H * 0.9 + wobX(4, 2));
+      c.stroke();
+      // 中央牌桌
+      var tx = W * 0.5, ty = H * 0.55;
+      c.beginPath();
+      c.ellipse(tx, ty, Math.min(W * 0.32, 280), Math.min(H * 0.2, 130), 0, 0, Math.PI * 2);
+      c.fillStyle = '#f2eee6';
+      c.fill();
+      c.stroke();
+    }
+    function loop(ts) {
+      now = ts;
+      drawScene();
+      requestAnimationFrame(loop);
+    }
+
+    /* ================= 初始化 ================= */
+    function init() {
+      if (GC) GC.initPage({ back: true });
+      resize();
+      renderRef();
+      renderRuleContent();
+      unlocked = !!(GC && GC.hasFragment && GC.hasFragment('seal_farm'));
+      if (!unlocked) {
+        state = 'locked';
+        showCatTip('你还没通关果冻防线哦！先去花园里收获食材吧～');
+        $('#lockMask').hidden = false;
+        renderAll();
+      } else {
+        startRun();
+      }
+      $('#lockBackBtn').addEventListener('click', function () {
+        if (GC) GC.goToPage('../../hall.html', false);
+      });
+      $('#playBtn').addEventListener('click', playCards);
+      $('#discardBtn').addEventListener('click', discardCards);
+      $('#ruleBtn').addEventListener('click', function () {
+        if (modalOpen) return;
+        modalOpen = true;
+        $('#ruleMask').hidden = false;
+      });
+      function closeRule() {
+        $('#ruleMask').hidden = true;
+        modalOpen = false;
+      }
+      $('#ruleCloseBtn').addEventListener('click', closeRule);
+      $('#ruleMask').addEventListener('click', function (e) {
+        if (e.target === $('#ruleMask')) closeRule();
+      });
+      $('#winBtn').addEventListener('click', function () {
+        if (!GC) return;
+        if (!GC.hasFragment('seal_shop')) GC.addFragment('seal_shop');
+        setTimeout(function () { GC.goToPage('../../hall.html', false); }, 500);
+      });
+      document.addEventListener('pointerdown', function () { ac(); });
+      requestAnimationFrame(loop);
+    }
+
+    /* ================= 调试钩子（供自动化测试） ================= */
+    window.__shopDebug = function () {
+      return {
+        state: state,
+        gi: gi,
+        gold: gold,
+        total: total,
+        playsLeft: playsLeft,
+        discardsLeft: discardsLeft,
+        guestName: guest ? guest.name : null,
+        target: guest ? guest.target : null,
+        handMax: guest ? guest.handMax : null,
+        minCards: guest ? guest.minCards : null,
+        guestMul: guest ? guest.mul : 1,
+        hand: hand.slice(),
+        handCount: hand.length,
+        selected: selectedIndices.slice(),
+        deck: deck.length,
+        discard: discard.length,
+        lastHand: lastPlay ? lastPlay.handId : null,
+        lastScore: lastPlay ? lastPlay.score : null,
+        mood: guestMood,
+        canPlay: canPlay(),
+        canDiscard: canDiscard()
+      };
+    };
+    window.__shopTest = {
+      hand: function (cards) {
+        hand = cards.map(function (x) { return { rank: x.rank, suit: x.suit }; });
+        selectedIndices = [];
+        renderAll();
+      },
+      evalHand: function (cards) {
+        return evalHand(cards.map(function (x) { return { rank: x.rank, suit: x.suit }; }));
+      },
+      select: function (indices) {
+        selectedIndices = indices.slice();
+        renderAll();
+      },
+      play: function () { playCards(); },
+      discard: function () { discardCards(); },
+      gold: function (n) { gold = Math.max(0, n); renderAll(); },
+      skipTo: function (i) { startGuest(i); },
+      newRun: function () { startRun(); }
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+  </script>
+</body>
+</html>

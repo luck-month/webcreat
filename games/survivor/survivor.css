@@ -1,0 +1,255 @@
+/* ============================================================
+   survivor.css - 史莱姆割草大作战
+   不对称布局：血条经验条在左上、build 图标条在右上、
+   升级弹窗居中、Boss 血条在底部
+   ============================================================ */
+html, body { height: 100%; overflow: hidden; }
+#gameCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #f4f0e8;
+  touch-action: none;
+}
+
+.surv-hud {
+  position: fixed;
+  left: 14px;
+  top: 64px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.hud-block { background: #fff; border: 1.5px solid #1a1a1a; border-radius: 4px; padding: 6px 9px; box-shadow: 2px 3px 0 rgba(26,26,26,0.12); }
+.hud-block.timer { font-size: 1rem; font-weight: 800; letter-spacing: 1px; }
+.hud-block.small { font-size: 0.75rem; color: #7a746c; font-weight: 700; }
+
+/* build 图标条（右上角，展示已获得的道具与等级） */
+.build-strip {
+  position: fixed;
+  right: 14px;
+  top: 64px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  max-width: 180px;
+  pointer-events: none;
+}
+.build-badge { 
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 4px;
+  padding: 2px 7px;
+  box-shadow: 1px 2px 0 rgba(26,26,26,0.12);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.build-badge.skill { border-color: #9b59b6; }
+.build-badge.arche { border-color: #e67e22; }
+.build-badge .build-icon { color: #4a90e2; }
+.build-badge.skill .build-icon { color: #9b59b6; }
+.build-badge.arche .build-icon { color: #e67e22; }
+.build-badge .build-n { color: #7a746c; }
+
+/* 受击红边覆盖层（JS 控制 .on） */
+.hurt-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(192,57,43,0) 55%, rgba(192,57,43,0.45) 100%);
+  transition: opacity 0.2s ease;
+}
+.hurt-flash.on { opacity: 1; }
+
+/* 开局操作指引（半透明，10 秒后淡出） */
+.guide-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(250,248,245,0.58);
+  pointer-events: none;
+  transition: opacity 1s ease;
+}
+.guide-overlay.fade { opacity: 0; }
+.guide-line {
+  background: #fff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 5px;
+  padding: 9px 16px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  box-shadow: 2px 3px 0 rgba(26,26,26,0.12);
+  text-align: center;
+}
+
+/* 底部 Boss 专属血条 */
+.boss-bars {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(420px, calc(100% - 32px));
+}
+.boss-bar {
+  background: #fff;
+  border: 2px solid #1a1a1a;
+  border-radius: 5px;
+  padding: 6px 10px;
+  box-shadow: 3px 4px 0 rgba(26,26,26,0.14);
+}
+.boss-bar-name {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.boss-bar-track {
+  height: 10px;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 3px;
+  background: #fff;
+  overflow: hidden;
+}
+.boss-bar-fill {
+  height: 100%;
+  background: #e67e22;
+  transition: width 0.12s linear;
+}
+
+/* 升级弹窗（居中） */
+.upgrade-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(26,26,26,0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.upgrade-panel {
+  background: var(--bg);
+  border: 2px solid #1a1a1a;
+  border-radius: 6px;
+  box-shadow: 4px 6px 0 rgba(26,26,26,0.18);
+  padding: 22px 20px;
+  width: 340px;
+  max-width: calc(100% - 40px);
+  text-align: center;
+}
+.upgrade-panel h3 { margin: 0 0 16px; font-size: 1.05rem; }
+.upgrade-options { display: flex; flex-direction: column; gap: 10px; }
+.upgrade-opt {
+  border: 2px solid #1a1a1a;
+  border-radius: 5px;
+  background: #fff;
+  padding: 10px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  transition: transform 0.12s, background 0.15s, box-shadow 0.15s;
+  font-family: inherit;
+}
+.upgrade-opt:hover { transform: translateY(-2px); background: #f0f7ff; box-shadow: 2px 3px 0 rgba(26,26,26,0.14); }
+.upgrade-opt b { display: block; font-size: 0.98rem; }
+.upgrade-opt small { color: #7a746c; font-size: 0.78rem; }
+.up-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 0.95rem;
+  margin-top: 2px;
+}
+.up-info { display: flex; flex-direction: column; gap: 2px; }
+.upgrade-opt .up-lv { color: #9b59b6; font-weight: 800; }
+
+/* 虚拟摇杆 */
+.joystick {
+  position: fixed;
+  left: 26px;
+  bottom: 26px;
+  z-index: 40;
+  width: 110px;
+  height: 110px;
+}
+.joy-base {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.5);
+}
+.joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #1a1a1a;
+  box-shadow: 1px 2px 0 rgba(26,26,26,0.18);
+}
+
+/* Boss 出现横幅 */
+.boss-banner {
+  position: fixed;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border: 2px solid #c0392b;
+  border-radius: 6px;
+  color: #c0392b;
+  font-size: 1.3rem;
+  font-weight: 800;
+  padding: 16px 28px;
+  z-index: 30;
+  animation: bossBanner 2s var(--ease) forwards;
+  pointer-events: none;
+}
+@keyframes bossBanner {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.15); }
+}
+
+@media (max-width: 560px) {
+  .surv-hud { top: 58px; left: 10px; gap: 6px; }
+  .hud-block { padding: 4px 7px; }
+  .build-strip { right: 10px; top: 58px; max-width: 120px; gap: 4px; }
+  .build-badge { padding: 1px 5px; font-size: 0.7rem; }
+  .guide-line { font-size: 0.78rem; padding: 7px 12px; }
+  .boss-bars { bottom: 120px; width: calc(100% - 32px); }
+  .joystick { left: 14px; bottom: 14px; width: 92px; height: 92px; }
+  .upgrade-panel { width: 300px; padding: 18px 14px; }
+  .upgrade-opt { padding: 8px 10px; gap: 8px; }
+}

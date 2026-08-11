@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>生日快乐</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/final.css">
+</head>
+<body>
+  <div class="final-stage" id="finalStage">
+    <!-- 封印之门（中央偏右） -->
+    <div class="seal-area" id="sealArea">
+      <div class="fragments" id="fragments"></div>
+      <svg class="door-svg" id="doorSvg" viewBox="0 0 220 280" fill="none">
+        <defs>
+          <filter id="doorGlow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <g class="door-frame" filter="url(#doorGlow)">
+          <path d="M24 24 Q24 8 40 8 L180 8 Q196 8 196 24 L196 256 L24 256 Z" stroke="#9b59b6" stroke-width="4" fill="#fff" />
+          <path d="M42 20 Q42 16 46 16 L174 16 Q178 16 178 20" stroke="#9b59b6" stroke-width="2.5" fill="none" />
+        </g>
+        <g class="door-left" id="doorLeft">
+          <path d="M30 20 L30 250 L104 250 L104 60 Q104 20 68 20 Q40 20 30 36 Z" stroke="#1a1a1a" stroke-width="2.5" fill="#fdf9f0" />
+        </g>
+        <g class="door-right" id="doorRight">
+          <path d="M190 20 L190 250 L116 250 L116 60 Q116 20 152 20 Q180 20 190 36 Z" stroke="#1a1a1a" stroke-width="2.5" fill="#fdf9f0" />
+        </g>
+        <!-- 封印徽记 -->
+        <g class="seal-medallion" id="sealMedallion">
+          <circle cx="110" cy="130" r="34" stroke="#9b59b6" stroke-width="3" fill="#f3ecf9" />
+          <circle cx="110" cy="130" r="22" stroke="#9b59b6" stroke-width="2" fill="none" stroke-dasharray="5 4" />
+          <path d="M110 118 L110 142 M98 130 L122 130" stroke="#9b59b6" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M110 108 L110 96 M110 152 L110 164 M94 130 L82 130 M126 130 L138 130" stroke="#9b59b6" stroke-width="2" stroke-linecap="round" />
+        </g>
+      </svg>
+      <!-- 紫色光芒爆发 -->
+      <div class="light-burst" id="lightBurst"></div>
+      <div class="click-hint" id="clickHint">点击封印，解除它</div>
+    </div>
+
+    <!-- 史莱姆（门旁） -->
+    <div class="final-slime" id="finalSlime">
+      <svg viewBox="70 24 110 84" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="蓝色小史莱姆">
+        <circle class="slime-body" cx="125" cy="63" r="32" fill="#4a90e233" stroke="#4a90e2" stroke-width="2.2" />
+        <path class="eyebrow eyebrow-left" d="M109 40 Q115 36 121 40" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" fill="none" />
+        <path class="eyebrow eyebrow-right" d="M129 40 Q135 36 141 40" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" fill="none" />
+        <ellipse class="eye eye-left" cx="114" cy="51" rx="4.5" ry="5.5" stroke="#1a1a1a" stroke-width="2" fill="none" />
+        <ellipse class="eye eye-right" cx="136" cy="51" rx="4.5" ry="5.5" stroke="#1a1a1a" stroke-width="2" fill="none" />
+        <path class="mouth" d="M118 66 Q125 74 132 66" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" fill="none" />
+        <path class="arm arm-left" d="M99 62 Q85 65 78 55" stroke="#4a90e2" stroke-width="2.2" stroke-linecap="round" fill="none" />
+        <path class="arm arm-right" d="M151 62 Q165 65 172 55" stroke="#4a90e2" stroke-width="2.2" stroke-linecap="round" fill="none" />
+      </svg>
+    </div>
+
+    <!-- 祝福文案（偏左） -->
+    <div class="wish-text" id="wishText">
+      <h1 class="birthday-title">生日快乐</h1>
+      <p class="birthday-message" id="birthdayMessage">生日快乐,车儿!恭喜你满16岁了,这个网站是我为你准备的生日礼物之一。一开始我本来是想做成纸嫁衣那样的解密游戏，但后来听你说你想玩电脑上的单机游戏，就临时改主意，为你做了这个网站，这个网站上的小游戏都是我仿照的一些电脑上的经典单机游戏做的，希望这能让你开心~</p>
+      <p class="birthday-foot">恭喜你通关所有游戏，新的一岁也要天天开心呀</p>
+    </div>
+
+    <!-- 回到走廊 -->
+    <button class="final-back" id="finalBack" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>回到走廊
+    </button>
+
+    <!-- 礼花容器 -->
+    <div class="confetti-layer" id="confettiLayer"></div>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/final.js"></script>
+</body>
+</html>

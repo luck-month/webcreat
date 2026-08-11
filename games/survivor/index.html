@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>史莱姆割草大作战</title>
+  <link rel="stylesheet" href="../../css/common.css">
+  <link rel="stylesheet" href="survivor.css">
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 左上 HUD -->
+  <div class="surv-hud">
+    <div class="hud-block">
+      <div class="gc-bar" id="hpBar"><div class="gc-bar-fill" id="hpFill"></div><div class="gc-bar-label" id="hpLabel">HP 100</div></div>
+    </div>
+    <div class="hud-block">
+      <div class="gc-bar" id="xpBar"><div class="gc-bar-fill" id="xpFill"></div><div class="gc-bar-label" id="xpLabel">Lv.1</div></div>
+    </div>
+    <div class="hud-block timer" id="timerEl">0:00</div>
+    <div class="hud-block small" id="killEl">击败 0</div>
+  </div>
+
+  <!-- build 图标条（右上角展示已获得道具） -->
+  <div class="build-strip" id="buildStrip"></div>
+
+  <!-- 开局操作指引（10 秒后淡出） -->
+  <div class="guide-overlay" id="guideOverlay">
+    <div class="guide-line" id="guideLine1"></div>
+    <div class="guide-line">击败怪物，获取经验升级并努力生存到最后吧！</div>
+  </div>
+
+  <!-- 底部 Boss 专属血条 -->
+  <div class="boss-bars" id="bossBars" style="display:none"></div>
+
+  <!-- 升级选择弹窗 -->
+  <div class="upgrade-mask" id="upgradeMask" style="display:none">
+    <div class="upgrade-panel">
+      <h3>升级啦！生命回满，选择一项强化</h3>
+      <div class="upgrade-options" id="upgradeOptions"></div>
+    </div>
+  </div>
+
+  <!-- 虚拟摇杆（触屏） -->
+  <div class="joystick" id="joystick" style="display:none">
+    <div class="joy-base"><div class="joy-knob" id="joyKnob"></div></div>
+  </div>
+
+  <script src="../../js/common.js"></script>
+  <script src="survivor.js"></script>
+</body>
+</html>

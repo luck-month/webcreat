@@ -1,0 +1,352 @@
+/* ============================================================
+   hall.css - 走廊大厅
+   透视走廊：两侧门列错落 + 尽头第 9 扇门；移动端转纵向列表
+   ============================================================ */
+.hall {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 8%, rgba(155,89,182,0.08), transparent 42%),
+    var(--bg);
+}
+
+/* 碎片栏（顶部左侧） */
+.fragment-bar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 20;
+  background: #fff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 4px;
+  padding: 8px 10px;
+  box-shadow: 2px 3px 0 rgba(26,26,26,0.12);
+}
+.fragment-bar-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #9a9a9a;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+.fragment-slots { display: flex; gap: 6px; }
+.fragment-slots .gc-frag { width: 34px; height: 34px; font-size: 0.95rem; }
+
+/* 走廊 */
+.corridor {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  perspective: 1000px;
+}
+.corridor::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.corridor-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 58%;
+  opacity: 0.75;
+}
+
+/* 远景背景装饰：糖果、小花、柔光圆点 */
+.bg-decor {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.45;
+}
+.decor-glow {
+  position: absolute;
+  border-radius: 50%;
+}
+.glow-1 {
+  width: 150px; height: 150px; left: 16%; top: 22%;
+  background: radial-gradient(circle, rgba(155,89,182,0.30), transparent 70%);
+}
+.glow-2 {
+  width: 110px; height: 110px; right: 14%; top: 28%;
+  background: radial-gradient(circle, rgba(74,144,226,0.28), transparent 70%);
+}
+.glow-3 {
+  width: 170px; height: 170px; left: 40%; top: 46%;
+  background: radial-gradient(circle, rgba(255,182,193,0.32), transparent 72%);
+}
+.glow-4 {
+  width: 130px; height: 130px; right: 22%; bottom: 16%;
+  background: radial-gradient(circle, rgba(155,89,182,0.22), transparent 70%);
+}
+.decor-candy,
+.decor-flower {
+  position: absolute;
+  display: block;
+}
+.candy-1 { width: 92px; height: 92px; top: 7%; right: 12%; }
+.candy-2 { width: 70px; height: 70px; top: 46%; left: 34%; }
+.candy-3 { width: 56px; height: 56px; bottom: 15%; left: 20%; }
+.flower-1 { width: 60px; height: 60px; top: 13%; left: 30%; }
+.flower-2 { width: 54px; height: 54px; bottom: 24%; right: 22%; }
+.flower-3 { width: 44px; height: 44px; top: 20%; right: 30%; }
+
+/* 门列 */
+.door-col {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  z-index: 5;
+}
+.door-col.left { left: 5%; top: 24%; }
+.door-col.right { right: 5%; top: 24%; }
+.door-col.final {
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+}
+
+/* 门 */
+.door {
+  position: relative;
+  width: 138px;
+  height: 172px;
+  background: #fff;
+  border: 2px solid #1a1a1a;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 3px 4px 0 rgba(26,26,26,0.14);
+  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+  user-select: none;
+}
+.door-col.left .door:nth-child(odd) { margin-left: -22px; }
+.door-col.right .door:nth-child(odd) { margin-right: -22px; }
+.door:hover { transform: translateY(-4px) rotate(-0.6deg); box-shadow: 4px 7px 0 rgba(26,26,26,0.18); }
+.door:active { transform: translateY(1px); }
+
+.door svg { width: 74px; height: 100px; }
+.door-name {
+  margin-top: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.3;
+  padding: 0 6px;
+}
+.door-chip {
+  margin-top: 4px;
+  font-size: 0.66rem;
+  color: #9a9a9a;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+/* 已通关：微光 + 碎片贴纸 */
+.door.done {
+  border-color: #9b59b6;
+  box-shadow: 0 0 14px rgba(155,89,182,0.45), 3px 4px 0 rgba(26,26,26,0.12);
+}
+.door.done .door-chip { color: #9b59b6; }
+.door-sticker {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #9b59b6;
+  color: #9b59b6;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 10px rgba(155,89,182,0.6);
+}
+
+/* 锁定状态（第 9 扇门） */
+.door.locked {
+  border-color: #d8d4cf;
+  background: #f0ede8;
+  color: #b9b4ae;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.door.locked svg { opacity: 0.45; }
+.door.locked .door-name { color: #b9b4ae; }
+.door.locked:hover { transform: none; box-shadow: none; }
+.door.unlocked-final {
+  border-color: #9b59b6;
+  animation: finalDoorGlow 1.6s ease-in-out infinite;
+}
+@keyframes finalDoorGlow {
+  0%,100% { box-shadow: 0 0 10px rgba(155,89,182,0.4); }
+  50% { box-shadow: 0 0 28px rgba(155,89,182,0.9); }
+}
+.door.locked .lock-bounce { animation: lockShake 0.5s var(--ease); }
+@keyframes lockShake {
+  0%,100% { transform: translateX(0); }
+  30% { transform: translateX(-4px); }
+  60% { transform: translateX(4px); }
+}
+
+/* 门编号 */
+.door-num {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #c9c4be;
+}
+
+/* 左下角史莱姆向导 */
+.guide {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 20;
+  width: 74px;
+  height: 74px;
+  background: #fff;
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 2px 3px 0 rgba(26,26,26,0.14);
+  transition: transform 0.18s var(--ease);
+}
+.guide:hover { transform: translateY(-3px); }
+.guide svg { width: 56px; height: 56px; }
+
+/* 右下角重置按钮 */
+.gc-reset {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 20;
+  background: #fff;
+  border: 2px solid #1a1a1a;
+  border-radius: 3px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #1a1a1a;
+  cursor: pointer;
+  font-family: inherit;
+  letter-spacing: 0.5px;
+  box-shadow: 1px 2px 0 rgba(0,0,0,0.12);
+  transition: transform 0.12s var(--ease), background 0.18s var(--ease), color 0.18s var(--ease);
+}
+.gc-reset:hover { background: #4a90e2; color: #fff; transform: translateY(-2px); }
+.gc-reset:active { transform: translateY(1px); }
+
+/* GM 调试菜单（Shift + ~ 打开） */
+.gm-menu {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1050;
+  display: none;
+  flex-direction: column;
+  width: min(340px, calc(100% - 32px));
+  max-height: 70vh;
+  background: var(--bg);
+  border: 2px solid #1a1a1a;
+  border-radius: 6px;
+  box-shadow: 4px 6px 0 rgba(26,26,26,0.18);
+  padding: 16px 16px 14px;
+  text-align: left;
+}
+.gm-menu.open { display: flex; }
+.gm-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+.gm-menu-title { font-size: 1.05rem; font-weight: 800; letter-spacing: 1px; }
+.gm-close {
+  width: 28px;
+  height: 28px;
+  background: #fff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 3px;
+  font-size: 1rem;
+  line-height: 1;
+  color: #1a1a1a;
+  cursor: pointer;
+  transition: background 0.15s var(--ease);
+}
+.gm-close:hover { background: #ffb6c1; }
+.gm-menu-hint { margin: 2px 0 6px; font-size: 0.72rem; color: #9a9a9a; }
+.gm-menu-list { overflow-y: auto; margin-bottom: 10px; }
+.gm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 7px 10px;
+  background: #fff;
+  border: 1.5px solid #e0e0e0;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.gm-row:hover { border-color: #4a90e2; }
+.gm-row.done { border-color: #9b59b6; background: rgba(155,89,182,0.08); }
+.gm-row-name { font-size: 0.88rem; font-weight: 600; }
+.gm-row-state { font-size: 0.75rem; font-weight: 700; color: #9a9a9a; }
+.gm-row.done .gm-row-state { color: #9b59b6; }
+.gm-menu-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* 移动端：纵向滚动列表 */
+@media (max-width: 700px) {
+  .hall { overflow-y: auto; }
+  .corridor { position: relative; inset: auto; padding: 96px 16px 30px; }
+  .corridor-floor { display: none; }
+  .door-col {
+    position: relative;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    width: 100%;
+    align-items: center;
+    gap: 14px;
+  }
+  .door-col.left .door:nth-child(odd), .door-col.right .door:nth-child(odd) { margin: 0; }
+  .door-col.right { margin-top: 14px; }
+  .door-col.final { margin-top: 18px; }
+  .door { width: 170px; height: 150px; }
+  .door svg { width: 60px; height: 82px; }
+  .fragment-bar { position: fixed; top: 10px; left: 10px; }
+  .guide { position: fixed; left: 10px; bottom: 10px; width: 60px; height: 60px; }
+  .gc-reset { position: fixed; right: 10px; bottom: 10px; }
+  .bg-decor { opacity: 0.4; }
+  .candy-1 { width: 46px; height: 46px; top: 9%; right: 4%; }
+  .candy-2 { width: 42px; height: 42px; top: 30%; left: 3%; }
+  .candy-3 { width: 38px; height: 38px; bottom: 16%; right: 4%; left: auto; }
+  .flower-1 { width: 38px; height: 38px; bottom: 30%; left: 4%; top: auto; }
+  .flower-2 { width: 36px; height: 36px; top: 42%; right: 4%; bottom: auto; }
+  .flower-3 { width: 30px; height: 30px; top: 14%; left: 5%; right: auto; }
+  .glow-1 { width: 90px; height: 90px; left: 8%; top: 30%; }
+  .glow-2 { width: 70px; height: 70px; right: 6%; top: 40%; }
+  .glow-3 { width: 110px; height: 110px; left: 50%; top: 55%; }
+  .glow-4 { width: 80px; height: 80px; right: 10%; bottom: 22%; }
+}

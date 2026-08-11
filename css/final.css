@@ -1,0 +1,237 @@
+/* ============================================================
+   final.css - 最终生日祝福页
+   不对称布局：祝福文案偏左、封印之门偏右、礼花全屏
+   ============================================================ */
+.final-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 68% 38%, rgba(155,89,182,0.14), transparent 42%),
+    radial-gradient(circle at 20% 72%, rgba(255,182,193,0.18), transparent 38%),
+    var(--bg);
+}
+
+/* 封印之门区域（偏右） */
+.seal-area {
+  position: absolute;
+  right: 12%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 300px;
+  height: 340px;
+  perspective: 700px;
+  cursor: pointer;
+  z-index: 3;
+}
+.door-svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 210px;
+  height: auto;
+  z-index: 2;
+}
+.door-left, .door-right {
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  transition: transform 1.2s cubic-bezier(0.5, 0, 0.2, 1);
+}
+.seal-area.open .door-left { transform: translateX(-52px) rotateY(42deg); }
+.seal-area.open .door-right { transform: translateX(52px) rotateY(-42deg); }
+.seal-area.open .seal-medallion { opacity: 0; transition: opacity 0.4s; }
+.seal-area.open .click-hint { display: none; }
+
+/* 悬浮的 8 枚碎片 */
+.fragments { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.orbit-frag {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  background: #fff;
+  border: 2px solid #9b59b6;
+  border-radius: 50%;
+  color: #9b59b6;
+  font-size: 1rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 10px rgba(155,89,182,0.6);
+  animation: fragOrbit var(--dur) linear infinite;
+  animation-delay: var(--delay);
+}
+@keyframes fragOrbit {
+  from { transform: rotate(0deg) translateX(138px) rotate(0deg); }
+  to { transform: rotate(360deg) translateX(138px) rotate(-360deg); }
+}
+.seal-area.unsealing .orbit-frag {
+  animation: fragFly 1s cubic-bezier(0.3, 0.8, 0.3, 1) forwards;
+}
+@keyframes fragFly {
+  to { transform: translate(0, 0) scale(0.2); opacity: 0.2; }
+}
+
+/* 紫色光芒爆发 */
+.light-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e8d5f2 0%, #9b59b6 45%, transparent 72%);
+  opacity: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.light-burst.show {
+  animation: lightBurst 1.3s ease-out forwards;
+}
+@keyframes lightBurst {
+  0% { width: 0; height: 0; opacity: 1; }
+  100% { width: 560px; height: 560px; opacity: 0; }
+}
+
+.click-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #9b59b6;
+  background: #fff;
+  border: 1.5px solid #9b59b6;
+  border-radius: 20px;
+  padding: 5px 16px;
+  animation: hintPulse 1.4s ease-in-out infinite;
+  white-space: nowrap;
+  z-index: 5;
+}
+@keyframes hintPulse {
+  0%,100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.06); }
+}
+
+/* 史莱姆 */
+.final-slime {
+  position: absolute;
+  left: 14%;
+  bottom: 8%;
+  width: 110px;
+  z-index: 2;
+  animation: slimeBounce 2.2s ease-in-out infinite;
+}
+.final-slime svg { width: 100%; height: auto; }
+@keyframes slimeBounce {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* 祝福文案（偏左） */
+.wish-text {
+  position: absolute;
+  left: 9%;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 380px;
+  z-index: 2;
+  opacity: 0;
+}
+.wish-text.show { animation: wishIn 1s var(--ease) forwards; }
+@keyframes wishIn {
+  from { opacity: 0; transform: translateY(-50%) translateX(-18px); }
+  to { opacity: 1; transform: translateY(-50%) translateX(0); }
+}
+.birthday-title {
+  font-size: 3.2rem;
+  font-weight: 900;
+  letter-spacing: 6px;
+  margin: 0 0 12px;
+  color: #1a1a1a;
+  text-shadow: 3px 3px 0 rgba(255,182,193,0.7);
+  animation: titlePop 0.8s var(--ease);
+}
+@keyframes titlePop {
+  0% { transform: scale(0.7); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.birthday-message {
+  font-size: 1.05rem;
+  line-height: 1.9;
+  color: #4a4a4a;
+  margin: 0 0 18px;
+  white-space: pre-wrap;
+}
+.birthday-foot {
+  font-size: 0.8rem;
+  color: #9a9a9a;
+  letter-spacing: 1px;
+  border-top: 1.5px dashed #e0e0e0;
+  padding-top: 12px;
+}
+
+/* 右下角回到走廊按钮 */
+.final-back {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 905;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  color: #1a1a1a;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 4px;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 1px 2px 0 rgba(0,0,0,0.12);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s var(--ease), background 0.18s var(--ease), color 0.18s var(--ease), transform 0.12s var(--ease);
+}
+.final-back.show { opacity: 1; pointer-events: auto; }
+.final-back:hover { background: #4a90e2; color: #fff; transform: translateY(-2px); }
+.final-back:active { transform: translateY(1px); }
+.final-back svg { width: 14px; height: 14px; }
+
+/* 礼花 */
+.confetti-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+.confetti {
+  position: absolute;
+  top: -18px;
+  width: 9px;
+  height: 15px;
+  border-radius: 2px;
+  animation: confettiFall var(--dur) linear forwards;
+  animation-delay: var(--delay);
+}
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(720deg); opacity: 0.9; }
+}
+
+@media (max-width: 700px) {
+  .seal-area { right: 50%; transform: translate(50%, -50%); top: 40%; width: 240px; height: 260px; }
+  .door-svg { width: 170px; }
+  .wish-text { left: 8%; right: 8%; top: auto; bottom: 7%; transform: none; max-width: none; text-align: left; padding-bottom: 56px; }
+  .wish-text.show { animation: wishInMobile 1s var(--ease) forwards; }
+  @keyframes wishInMobile {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .birthday-title { font-size: 2.3rem; }
+  .birthday-message { font-size: 0.95rem; }
+  .final-slime { left: 6%; bottom: 26%; width: 84px; }
+  .final-back { right: 12px; bottom: 12px; }
+  .click-hint { bottom: -30px; }
+}

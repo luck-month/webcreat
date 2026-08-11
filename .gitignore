@@ -1,0 +1,11 @@
+# Tencent Cloud EdgeOne
+.env
+.edgeone/*
+.tef_dist/*
+
+# Local tooling & internal assets
+.agents/
+.qa/
+skills-lock.json
+参考图.png
+无标题.png

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>果冻糖果大冒险</title>
+  <link rel="stylesheet" href="../../css/common.css">
+  <link rel="stylesheet" href="parkour.css">
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 左上 HUD：生命 / 糖豆 / 小节（极简不遮挡视野） -->
+  <div class="park-hud">
+    <div class="hud-block lives" id="livesEl">❤❤❤</div>
+    <div class="hud-block beans" id="beansEl">糖豆 0</div>
+    <div class="hud-block" id="sectionEl">第 1 段 · 糖果平原</div>
+    <div class="hud-block buff" id="buffEl" style="display:none"></div>
+  </div>
+
+  <!-- 触屏虚拟按键（触屏设备显示） -->
+  <div class="touch-controls" id="touchControls" style="display:none">
+    <div class="tc-left">
+      <div class="joystick" id="joystick">
+        <div class="joy-base"></div>
+        <div class="joy-knob" id="joyKnob"></div>
+      </div>
+    </div>
+    <div class="tc-right">
+      <div class="tc-row">
+        <button class="tc-btn small" id="tcBubble">泡泡</button>
+      </div>
+      <div class="tc-row">
+        <button class="tc-btn" id="tcJump">跳</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通关结算面板 -->
+  <div class="settle-mask" id="settleMask" hidden>
+    <div class="settle-panel">
+      <h3>棒棒糖旗杆登顶！</h3>
+      <div class="settle-row">糖豆 <b id="settleBeans">0</b></div>
+      <div class="settle-row">用时 <b id="settleTime">0:00</b></div>
+      <div class="settle-row">剩余生命 <b id="settleLives">3</b></div>
+      <div class="settle-row small" id="settleFirst" style="display:none">首次通关：解锁太阳花皇冠皮肤！</div>
+      <div class="settle-actions">
+        <button class="gc-btn small primary" id="settleAgain">再玩一次</button>
+        <button class="gc-btn small" id="settleBack">返回大厅</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/common.js"></script>
+  <script src="parkour.js"></script>
+</body>
+</html>

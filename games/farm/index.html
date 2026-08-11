@@ -1,0 +1,3689 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>果冻花园塔防</title>
+  <link rel="stylesheet" href="../../css/common.css">
+  <style>
+    /* 关键修复：避免作者样式的 display 覆盖 hidden 属性（否则失败/胜利面板加载时可见） */
+    [hidden] { display: none !important; }
+    html, body { height: 100%; overflow: hidden; background: #faf8f5; }
+    body { margin: 0; display: flex; flex-direction: column; }
+    #hudTop { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 10px 2px; flex-wrap: wrap; }
+    .hud-item { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; color: #1a1a1a; background: #fff; border: 1.5px solid #1a1a1a; border-radius: 8px; padding: 4px 12px; box-shadow: 2px 2px 0 rgba(26,26,26,0.12); }
+    .hud-item canvas { width: 22px; height: 22px; }
+    .shovel-btn { cursor: pointer; user-select: none; }
+    .shovel-btn.selected { border-color: #4a90e2; background: #eef5ff; }
+    .shovel-btn canvas { width: 20px; height: 20px; }
+    #cardBar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-width: 780px; width: calc(100% - 24px); margin: 20px auto 10px; }
+    .card { position: relative; background: #fff; border: 1.5px solid #1a1a1a; border-radius: 10px; padding: 4px 3px; text-align: center; cursor: pointer; user-select: none; box-shadow: 2px 2px 0 rgba(26,26,26,0.12); transition: transform 0.12s, border-color 0.12s, background 0.12s; }
+    .card canvas { width: 38px; height: 38px; display: block; margin: 0 auto; }
+    .card .name { font-size: 10px; font-weight: 700; line-height: 1.25; }
+    .card .cost { font-size: 10px; }
+    .card .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #fff; background: rgba(26,26,26,0.5); border-radius: 10px; }
+    .card.disabled { opacity: 0.45; filter: grayscale(0.6); }
+    .card.cooling { opacity: 0.75; }
+    .card.selected { border-color: #4a90e2; background: #eef5ff; transform: translateY(-2px); }
+    .card:hover { transform: translateY(-2px); }
+    #gameWrap { flex: 1; position: relative; min-height: 0; }
+    #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+    #bossBar { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid #1a1a1a; border-radius: 10px; padding: 8px 14px; z-index: 800; box-shadow: 2px 3px 0 rgba(26,26,26,0.15); }
+    #bossBar .name { font-size: 13px; font-weight: 800; white-space: nowrap; }
+    #bossBar .gc-bar { width: 240px; }
+    .panel-mask { position: fixed; inset: 0; z-index: 1000; background: rgba(26,26,26,0.35); display: flex; align-items: center; justify-content: center; }
+    .panel { background: #faf8f5; border: 2px solid #1a1a1a; border-radius: 12px; box-shadow: 5px 7px 0 rgba(26,26,26,0.2); padding: 28px 34px; text-align: center; max-width: 360px; width: calc(100% - 44px); }
+    .panel h2 { margin: 0 0 6px; font-size: 22px; }
+    .panel .frag-glyph { font-size: 18px; line-height: 1.4; margin: 6px 0; color: #6fae4f; font-weight: 800; }
+    .panel p { margin: 0 0 18px; font-size: 13px; color: #666; }
+    .panel .actions { display: flex; gap: 10px; justify-content: center; }
+    #plantTooltip {
+      position: fixed;
+      z-index: 9500;
+      pointer-events: none;
+      background: rgba(255,255,255,0.94);
+      border: 1.5px solid #1a1a1a;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #1a1a1a;
+      box-shadow: 2px 3px 0 rgba(26,26,26,0.15);
+      max-width: 220px;
+    }
+    @media (max-width: 620px) {
+      #hudTop { gap: 8px; }
+      .hud-item { font-size: 12px; padding: 3px 8px; }
+      #cardBar { gap: 5px; width: calc(100% - 10px); }
+      .card .name { font-size: 9px; }
+      #bossBar .gc-bar { width: 150px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="hudTop">
+    <div class="hud-item" id="levelName">第1关「花园入口」</div>
+    <div class="hud-item"><canvas id="beanIcon" width="26" height="26"></canvas><span id="beanCount">150</span></div>
+    <div class="hud-item shovel-btn" id="shovelBtn" title="铲子：铲除植物返还50%糖豆"><canvas id="shovelIcon" width="20" height="20"></canvas><span>铲子·返还50%</span></div>
+    <div class="hud-item" id="heartsEl"></div>
+    <div class="hud-item" id="waveEl">第1波/3波</div>
+    <div class="hud-item" id="inflationEl" hidden>通胀 0%</div>
+  </div>
+  <div id="gameWrap"><canvas id="game"></canvas></div>
+  <div id="cardBar"></div>
+  <div id="plantTooltip" hidden></div>
+  <div id="bossBar" hidden><span class="name">巨型贪吃王</span><div class="gc-bar"><div class="gc-bar-fill" id="bossHpFill"></div></div></div>
+  <div class="panel-mask" id="startPanel">
+    <div class="panel">
+      <h2>果冻防线</h2>
+      <p>帮婆婆守住果冻花园，别让小团子溜过去！</p>
+      <div class="actions"><button class="gc-btn primary" id="startBtn">开始游戏</button></div>
+    </div>
+  </div>
+  <div class="panel-mask" id="victoryPanel" hidden>
+    <div class="panel">
+      <h2>花园守护成功！</h2>
+      <div class="frag-glyph">麦穗碎片已收入囊中</div>
+      <p>谢谢你帮婆婆守住了果冻花园～</p>
+      <div class="actions"><button class="gc-btn primary" id="victoryBtn">返回走廊</button></div>
+    </div>
+  </div>
+  <div class="panel-mask" id="failPanel" hidden>
+    <div class="panel">
+      <h2>挑战失败</h2>
+      <p>小团子溜进花园啦……</p>
+      <div class="actions">
+        <button class="gc-btn" id="retryBtn">再试一次</button>
+        <button class="gc-btn" id="failBackBtn">返回走廊</button>
+      </div>
+    </div>
+  </div>
+  <script src="../../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // 皮肤解锁标记（果冻糖果大冒险首次通关后解锁太阳花皇冠）
+      const sunSkinUnlocked = !!(window.GameCommon && GameCommon.hasSkin && GameCommon.hasSkin('parkour_sunflower'));
+
+    const GC = window.GameCommon;
+    const $ = (s) => document.querySelector(s);
+
+    /* ================= CONFIG：所有数值集中在这里 ================= */
+    const CONFIG = {
+      ROWS: 5,
+      COLS: 9,
+      INIT_BEANS: 200,
+      INIT_LIVES: 5,
+      PLANT_COOLDOWN_MS: 5000,
+      WAVE_PREP_S: 8,
+      FIRST_SPAWN_DELAY_MS: 500,
+      // 波次节奏：按关卡→波次配置（gap 均匀逐个；lead/rush 前N只引导后加速；surge 全波同刻；bossWave Boss先出、小团子每2秒补两只）
+      PACING: [
+        [
+          { types: { blob: 2 } },
+          { types: { blob: 1.5, runner: 2 } },
+          { types: { blob: 1.2, runner: 2, flyer: 2 } },
+          { types: { blob: 1, runner: 2, glutton: 2 } }
+        ],
+        [
+          { types: { blob: 1.5, runner: 2, ghost: 2 } },
+          { types: { blob: 1, runner: 2, flyer: 3, ghost: 2 } },
+          { types: { blob: 0.8, runner: 2, glutton: 2, helmet: 2, ghost: 2 } },
+          { types: { blob: 0.6, runner: 2, flyer: 2, ghost: 2, helmet: 2 } },
+          { lead: 6, gap: 1.6, rush: 0.5 }
+        ],
+        [
+          { types: { blob: 1, runner: 2, flyer: 2, splitter: 2, ghost: 2, stone: 2, helmet: 2 } },
+          { types: { blob: 0.8, runner: 2, glutton: 2, flyer: 2, helmet: 2, ghost: 2, stone: 2, splitter: 2 } },
+          { types: { blob: 0.5, runner: 2, glutton: 2, flyer: 2, ghost: 2, stone: 2, helmet: 2, splitter: 2 } },
+          { lead: 3, gap: 0.8, rush: 0.2 },
+          { lead: 3, gap: 1.0, rush: 0.2 },
+          { bossWave: true }
+        ]
+      ],
+      // 第2关起逐波强化：血量每波 +5%，第2关第3波起移速每波 +3%
+      // 第2关起血量每波 +10%；第2关第3波起移速每波 +3%，第3关起额外每波 +5%（叠加）
+      WAVE_SCALING: { hpPerWave: 0.10, speedFromWave: 3, speedPerWave: 0.03, l3SpeedPerWave: 0.05 },
+      // 铲除工具：返还造价 50%（向上取整）
+      SHOVEL: { refundRatio: 0.5 },
+      // 合成音效：主音量与同类型限频（ms）
+      SFX: {
+        masterVolume: 0.5,
+        minGap: 60,
+        gaps: { hit_spike: 180, eat: 120, death: 90, summon: 120, chew: 500, dream: 900, helmet_break: 200, meteor: 400, devour: 800, roar: 1500, panic: 300 }
+      },
+      // 开局保护：每关首波首怪出现后 10 秒内，场上同时最多 2 只
+      OPENING_PROTECT: { seconds: 10, maxAlive: 2 },
+      // 糖果陨石：过渡时掉落 2-4 颗，预警/坠落时长（秒）
+      METEOR: { count: [2, 4], warn: 1.0, fall: 0.5 },
+      // 巨型太妃糖块：咀嚼者吃糖时长（秒）
+      TAFFY: { eatTime: 2 },
+      // 最底行下方延伸的隐形判定热区（单位：格），鼠标滑到画面底部也能选中最后一行
+      BOTTOM_HOT_ZONE_CELLS: 0.7,
+      // GM 调试：放置时打印原始坐标与换算行列
+      DEBUG_PLACEMENT: true,
+      ENEMY_PLANT_DMG: 1,
+      PLANT_HP: 6,
+      BOSS_SUMMON_EVERY: 3,
+      BOSS_MAX_MINIONS: 4,
+      // 简化 Boss：召唤（每 5 伤 1 只，上限 6）/ 狂暴（半血 +30% 变红）
+      BOSS_SUMMON_EVERY: 5,
+      BOSS_SUMMON_CAP: 6,
+      BOSS_RAGE_HP: 0.5,
+      BOSS_RAGE_SPEED: 1.3,
+      // 怪物联动与 buff 系数
+      FORMATION: { gluttonCoverSpeed: 1.25, tankInfantrySpeed: 1.25, slimeSpeed: 1.2, panicSpeed: 0.7, dazeSlow: 0.3 },
+      FLYER_CARRY_CHANCE: 0.6,
+      FLYER_DIVE: { every: 5, dmg: 2 },
+      GLUTTON_BITE: 3,
+      // 冰冻叠层冻结 / 梦境迷糊
+      FROST: { slow: 0.5, slowDur: 2, freezeStacks: 3, freezeDur: 3 },
+      DREAM_CTRL: { dazeDur: 2 },
+      // 第2关浓雾 / 第3关通胀
+      FOG: { minEvery: 15, maxEvery: 20, dur: 3, minRows: 1, maxRows: 2, alpha: 0.6 },
+      INFLATION: { every: 45, rate: 0.1 },
+      RUNNER_RETARGET_EVERY: 1.5,
+      SLIME: { life: 3, buffDur: 1 },
+      MARSHMALLOW_CHANCE: 0.5,
+      MARSHMALLOW_AMOUNT: 2,
+      DIALOGUE_HOLD_MS: 3000,
+      TYPE_CHARS_PER_S: 42,
+      SUN_INTERVAL: 6,
+      SUN_AMOUNT: 18,
+      PLANTS: {
+        sunflower: { name: '太阳花果冻', cost: 50,  hp: 6, kind: 'sun',   interval: 6 },
+        shooter:   { name: '泡泡射手',   cost: 100, hp: 6, kind: 'shoot', interval: 1.8, dmg: 1.5 },
+        wall:      { name: '果冻墙',     cost: 50,  hp: 8, kind: 'wall' },
+        bomb:      { name: '爆炸果冻',   cost: 75,  hp: 6, kind: 'bomb',  fuse: 2, dmg: 2.5 },
+        frost:     { name: '冰冻果冻',   cost: 125, hp: 6, kind: 'shoot', interval: 2, dmg: 1, slow: 0.5, slowDur: 2 },
+        twin:      { name: '双发射手',   cost: 200, hp: 6, kind: 'shoot', interval: 1.8, dmg: 1.5, count: 2 },
+        chewer:    { name: '糖块咀嚼者', cost: 75,  hp: 6, kind: 'chewer', eatTime: 2 },
+        dream:     { name: '梦境果冻',   cost: 150, hp: 6, kind: 'dream',  interval: 5, sleepDur: 3, cd: 8000 },
+        shield:    { name: '南瓜护盾',   cost: 125, hp: 5, kind: 'shield' },
+        cannon:    { name: '果冻加农炮', cost: 250, hp: 6, kind: 'shoot', interval: 6, dmg: 1.5, pierce: true }
+      },
+      ENEMIES: {
+        blob:     { name: '贪吃小团子', hp: 3,  speed: 0.231,  flying: false },
+        runner:   { name: '奔跑团子',   hp: 2,  speed: 0.63525, flying: false },
+        glutton:  { name: '大胃团子',   hp: 6,  speed: 0.1386, flying: false },
+        flyer:    { name: '飞行团子',   hp: 3,  speed: 0.3465, flying: true },
+        boss:     { name: '巨型贪吃王', hp: 25, speed: 0.10, flying: false, boss: true },
+        helmet:   { name: '头盔团子',   hp: 5,  speed: 0.143,  flying: false, helmet: true },
+        splitter: { name: '分身团子',   hp: 4,  speed: 0.352,  flying: false, splitOnDeath: true },
+        stone:    { name: '石头团子',   hp: 8,  speed: 0.176,  flying: false, stone: true },
+        ghost:    { name: '幽灵团子',   hp: 6,  speed: 0.242,  flying: false, ghost: true }
+      },
+      CARD_ORDER: ['sunflower', 'shooter', 'wall', 'bomb', 'frost', 'twin', 'chewer', 'dream', 'shield', 'cannon'],
+      LEVELS: [
+        { name: '花园入口', waves: [
+          [['blob', 4]],
+          [['blob', 5], ['runner', 2]],
+          [['blob', 6], ['runner', 3], ['flyer', 1]],
+          [['blob', 8], ['runner', 3], ['glutton', 1]]
+        ] },
+        { name: '果冻小径', waves: [
+          [['blob', 6], ['runner', 3], ['ghost', 1]],
+          [['blob', 8], ['runner', 4], ['flyer', 2], ['ghost', 1]],
+          [['blob', 10], ['runner', 4], ['glutton', 1], ['helmet', 1], ['ghost', 1]],
+          [['blob', 18], ['runner', 8], ['flyer', 3], ['ghost', 1], ['helmet', 1]],
+          [['blob', 15], ['runner', 6], ['glutton', 3], ['helmet', 1], ['splitter', 1], ['ghost', 1]]
+        ] },
+        { name: '糖果城堡', waves: [
+          [['blob', 15], ['runner', 8], ['flyer', 3], ['splitter', 1], ['ghost', 1], ['stone', 1], ['helmet', 1]],
+          [['blob', 18], ['runner', 9], ['glutton', 3], ['flyer', 3], ['splitter', 1], ['ghost', 1], ['stone', 1], ['helmet', 1]],
+          [['blob', 23], ['runner', 9], ['glutton', 3], ['flyer', 5], ['splitter', 1], ['ghost', 1], ['stone', 1], ['helmet', 1]],
+          [['blob', 36], ['runner', 16], ['glutton', 6], ['flyer', 6], ['splitter', 2], ['ghost', 2], ['stone', 2], ['helmet', 2]],
+          [['blob', 40], ['runner', 16], ['glutton', 6], ['flyer', 8], ['splitter', 3], ['ghost', 2], ['stone', 2], ['helmet', 1]],
+          [['boss', 1], ['blob', 6]]
+        ] }
+      ],
+      // 每波机制：浓雾间隔 / 随机陨石概率与数量 / 首次出现提示类型
+      META: [
+        [ {}, {}, {}, { tipType: 'glutton' } ],
+        [
+          { tipType: 'ghost', fogEvery: 15 },
+          { fogEvery: 18 },
+          { tipType: 'helmet', fogEvery: 20 },
+          { fogEvery: 20 },
+          { fogEvery: 10 }
+        ],
+        [
+          { tipType: 'stone' },
+          { fogEvery: 12 },
+          {},
+          {},
+          { tipType: 'last', fogEvery: 8 },
+          {}
+        ]
+      ],
+      REWARDS: {
+        1: [['jellybean', 15], ['sun_essence', 3]],
+        2: [['jellybean', 15], ['jelly_gum', 3], ['marshmallow_powder', 'chance']],
+        3: [['jellybean', 15], ['pop_candy', 3], ['marshmallow_powder', 'chance']]
+      },
+      REWARD_NAMES: {
+        jellybean: '糖豆',
+        sun_essence: '阳光精华',
+        jelly_gum: '果冻胶',
+        marshmallow_powder: '棉花糖粉',
+        pop_candy: '爆炸糖'
+      },
+      DIALOGUES: {
+        intro: [
+          [
+            '年轻人，欢迎来到我的果冻花园！',
+            '这些贪吃的小团子总来偷吃我的果冻，帮我守住花园吧！',
+            '点击顶部的植物卡牌，再点击草坪就能种下去啦。糖豆会自己慢慢长出来，记得多种太阳花果冻哦～'
+          ],
+          [
+            '小团子们又来了，这次更多了，小心那个大块头！',
+            '果冻小径会飘来棉花糖浓雾，遮住的行会看不清敌人哦！',
+            '浓雾来了！虽然看不清，但植物会自动攻击，别慌！',
+            '石头团子只怕加农炮，幽灵团子要用梦境果冻让它显形再打！'
+          ],
+          [
+            '贪吃王亲自出马了！用上你所有的果冻伙伴，打败它！',
+            '糖果城堡的糖豆会通胀，植物会越来越贵，抓紧时间布阵！',
+            '贪吃王会吞噬、践踏和咆哮，用冰冻减速、用梦境果冻控住小怪！'
+          ]
+        ],
+        clear: [
+          ['不错不错，守住了第一波！'],
+          ['好样的！还剩下最后一关，最强的那个家伙要来了！']
+        ],
+        meteor: [
+          '小心！天上要掉糖果陨石了！它们会砸坏你的果冻，还会留下巨大的太妃糖块挡路！',
+          '太妃糖块会挡住种植位置，记得用糖块咀嚼者把它吃掉！'
+        ],
+        taffyHint: ['用糖块咀嚼者吃掉太妃糖块吧！'],
+        bossWin: ['太厉害了！你把花园守护得真好！这个麦穗碎片归你啦，这可是我珍藏多年的宝贝～'],
+        bossIntro: ['贪吃王来了！它会吞掉你的植物！集中火力打它！'],
+        tipGlutton: ['大块头会啃你的植物！种南瓜护盾保护它们！'],
+        tipHelmet: ['戴饼干的家伙不怕爆炸！用泡泡射手打掉它的头盔！'],
+        tipGhost: ['幽灵打不到！用梦境果冻让它显形再打！'],
+        tipStone: ['石头团子不怕普通泡泡！用加农炮或爆炸果冻轰它！'],
+        tipLast: ['最后一波了！撑住！贪吃王马上要来了！'],
+        fail: ['别灰心，再来一次吧！']
+      },
+      TIPS: [
+        '点击顶部卡牌选中，再点草坪就能种下果冻伙伴啦～',
+        '太阳花果冻会慢慢长出糖豆，记得多种几颗哦！',
+        '敌人走到左边会扣生命，种果冻墙挡路，别让小团子溜过去！'
+      ],
+      TOOLTIPS: {
+        sunflower: '每 6 秒产出 20 糖豆',
+        shooter: '每 1.5 秒发射 2 伤害泡泡',
+        wall: '高血量墙体，阻挡敌人',
+        bomb: '2 秒后 3×3 范围 3 伤害',
+        frost: '2 伤害+减速 50%，叠 3 层冻结',
+        twin: '每 1.5 秒双发 2 伤害泡泡',
+        chewer: '吃掉太妃糖块（2 秒）',
+        dream: '催眠同排敌人 3 秒',
+        shield: '为植物吸收 5 点伤害',
+        cannon: '每 5 秒穿透整行 2 伤害'
+      }
+    };
+
+    /* ================= DOM 引用 ================= */
+    const canvas = $('#game');
+    let ctx = canvas.getContext('2d');
+    const hudEls = {
+      level: $('#levelName'),
+      bean: $('#beanCount'),
+      hearts: $('#heartsEl'),
+      wave: $('#waveEl')
+    };
+    const cardBar = $('#cardBar');
+    const bossBar = $('#bossBar');
+    const bossFill = $('#bossHpFill');
+    const startPanel = $('#startPanel');
+    const victoryPanel = $('#victoryPanel');
+    const failPanel = $('#failPanel');
+    let cards = [];
+    const shovelBtn = $('#shovelBtn');
+
+    // 铲子光标（SVG data-URI，纯内联）
+    const SHOVEL_CURSOR = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24">' +
+      '<path d="M12 2v10" stroke="#1a1a1a" stroke-width="2.5"/>' +
+      '<path d="M5 12h14l-3 10H8z" fill="#d8d2c8" stroke="#1a1a1a" stroke-width="2"/></svg>'
+    ) + '") 12 8, crosshair';
+
+    /* ================= 合成音效（Web Audio，无外部文件，不受音乐开关影响） ================= */
+    const sfx = (function () {
+      let ctx = null;
+      let master = null;
+      const last = {};
+      function unlock() {
+        if (ctx) {
+          if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(function () {});
+          return;
+        }
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          ctx = new AC();
+          master = ctx.createGain();
+          master.gain.value = CONFIG.SFX.masterVolume;
+          master.connect(ctx.destination);
+        } catch (e) {
+          ctx = null;
+        }
+      }
+      function tone(freq, dur, type, vol, when, slideTo) {
+        if (!ctx || !master) return;
+        const t0 = ctx.currentTime + (when || 0);
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(vol || 0.5, t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.05);
+      }
+      function noise(dur, vol, when) {
+        if (!ctx || !master) return;
+        const t0 = ctx.currentTime + (when || 0);
+        const n = Math.floor(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.value = vol || 0.3;
+        src.connect(g);
+        g.connect(master);
+        src.start(t0);
+      }
+      function play(name) {
+        if (!ctx) return;
+        const now = Date.now();
+        const gap = CONFIG.SFX.gaps[name] || CONFIG.SFX.minGap;
+        if (last[name] && now - last[name] < gap) return;
+        last[name] = now;
+        switch (name) {
+          case 'plant': tone(430, 0.18, 'sine', 0.5, 0, 300); break;
+          case 'shoot_bubble': tone(720, 0.09, 'sine', 0.5); break;
+          case 'shoot_frost':
+            tone(920, 0.12, 'triangle', 0.5, 0, 1400);
+            tone(920, 0.10, 'triangle', 0.25, 0.08);
+            break;
+          case 'shoot_twin':
+            tone(720, 0.08, 'sine', 0.5);
+            tone(720, 0.08, 'sine', 0.5, 0.1);
+            break;
+          case 'bomb': tone(120, 0.35, 'square', 0.5, 0, 60); break;
+          case 'cannon':
+            tone(75, 0.5, 'sine', 0.6, 0, 45);
+            tone(150, 0.35, 'triangle', 0.3, 0, 80);
+            break;
+          case 'hit_bubble': tone(320, 0.06, 'sine', 0.45, 0, 180); break;
+          case 'hit_frost': tone(1250, 0.08, 'triangle', 0.5, 0, 900); break;
+          case 'hit_cannon': tone(95, 0.25, 'sine', 0.6, 0, 55); break;
+          case 'hit_spike': noise(0.05, 0.35); break;
+          case 'eat': tone(150, 0.3, 'sawtooth', 0.4, 0, 70); break;
+          case 'death':
+            tone(320, 0.22, 'triangle', 0.5, 0, 90);
+            noise(0.08, 0.3, 0.02);
+            break;
+          case 'boss':
+            tone(60, 1.0, 'sine', 0.55, 0, 50);
+            tone(120, 1.0, 'triangle', 0.2, 0, 90);
+            break;
+          case 'summon': tone(620, 0.06, 'sine', 0.45); break;
+          case 'chew':
+            noise(0.06, 0.4);
+            tone(180, 0.12, 'square', 0.4);
+            break;
+          case 'dream':
+            tone(880, 1.0, 'sine', 0.35, 0, 660);
+            tone(1320, 1.0, 'sine', 0.12, 0, 900);
+            break;
+          case 'helmet_break':
+            noise(0.08, 0.5);
+            tone(600, 0.1, 'triangle', 0.4, 0, 300);
+            break;
+          case 'meteor':
+            tone(200, 0.4, 'square', 0.5, 0, 60);
+            noise(0.25, 0.5);
+            break;
+          case 'devour':
+            tone(130, 0.45, 'sawtooth', 0.45, 0, 60);
+            noise(0.2, 0.3, 0.05);
+            break;
+          case 'roar':
+            tone(90, 0.8, 'sawtooth', 0.5, 0, 50);
+            tone(60, 0.8, 'sine', 0.35, 0, 40);
+            break;
+          case 'panic':
+            tone(500, 0.2, 'triangle', 0.4, 0, 300);
+            tone(400, 0.2, 'triangle', 0.3, 0.15, 250);
+            break;
+          case 'wave':
+            tone(880, 0.1, 'sine', 0.5);
+            tone(1320, 0.12, 'sine', 0.5, 0.12);
+            break;
+          case 'levelClear':
+            tone(660, 0.12, 'sine', 0.5);
+            tone(880, 0.12, 'sine', 0.5, 0.13);
+            tone(1100, 0.18, 'sine', 0.5, 0.26);
+            break;
+          case 'fail':
+            tone(440, 0.16, 'triangle', 0.5);
+            tone(330, 0.16, 'triangle', 0.5, 0.18);
+            tone(220, 0.3, 'triangle', 0.5, 0.36);
+            break;
+          default: break;
+        }
+      }
+      return { unlock: unlock, play: play };
+    })();
+
+    /* ================= 状态 ================= */
+    const state = {
+      level: 0,
+      waveIdx: 0,
+      started: false,
+      phase: 'ready',
+      beans: CONFIG.INIT_BEANS,
+      lives: CONFIG.INIT_LIVES,
+      plants: [],
+      taffy: [],
+      enemies: [],
+      projectiles: [],
+      suns: [],
+      particles: [],
+      spawnSchedule: [],
+      spawnT: 0,
+      protectT: 0,
+      protectArmed: false,
+      meteors: [],
+      taffyHintShown: false,
+      slimes: [],
+      bossIntroShown: false,
+      fog: { rows: [], until: 0, next: 0 },
+      inflationRate: 0,
+      inflationT: 0,
+      tipsShown: {},
+      prepT: CONFIG.WAVE_PREP_S,
+      selected: null,
+      shovelSelected: false,
+      hover: null,
+      hoverCell: null,
+      pointer: null,
+      cd: {},
+      dialog: null,
+      frag: null,
+      time: 0,
+      gameTime: 0,
+      flashT: 0,
+      shake: { mag: 0, t: 0, dur: 0 },
+      bossAlive: false,
+      bossHp: 0,
+      bossMaxHp: 1,
+      rewarded: false,
+      victoryBubbleShown: false,
+      failShown: false,
+      failT: 0,
+      tipIdx: 0
+    };
+
+    let L = { W: 0, H: 0, cell: 60, bx: 0, by: 0, bw: 0, bh: 0, gzW: 120, gzH: 130 };
+    const GR = { x: 14, y: 6, r: 40, w: 140, h: 150 };
+
+    function isPaused() {
+      return state.phase === 'ready' || state.phase === 'intro' || state.phase === 'levelClear' ||
+             state.phase === 'meteor' ||
+             state.phase === 'victory' || state.phase === 'fail';
+    }
+
+    /* ================= 布局 ================= */
+    function computeLayout() {
+      const W = canvas.clientWidth, H = canvas.clientHeight;
+      const gzH = Math.min(170, Math.max(110, H * 0.22));
+      const gzW = Math.min(180, Math.max(100, W * 0.22));
+      // 草坪贴顶部：删除旧的最底行，在最上方新增第 1 行（新的 row 0 位于画布顶部）
+      // 行高略减（竖向除数加大），底部预留更多空白，拉开草坪与卡牌区的距离
+      let cell = Math.max(34, Math.min((W - 8) / 9.25, (H - 16) / 6.8));
+      // 保证 5 行草坪（0-4）完整落在画布可视区内
+      const maxCellByHeight = Math.max(12, (H - 14) / CONFIG.ROWS);
+      cell = Math.min(cell, maxCellByHeight);
+      const bw = cell * CONFIG.COLS, bh = cell * CONFIG.ROWS;
+      L = {
+        W, H, cell,
+        bx: (W - bw) / 2,
+        by: 8, // 草坪贴顶部：新的第1行位于最上方
+        bw, bh,
+        gzW, gzH
+      };
+      GR.w = gzW; GR.h = gzH;
+      // 婆婆缩放在草坪左上角（窄屏自动变小，避免遮挡过多格子）
+      GR.r = Math.min(gzH * 0.30, gzW * 0.28, 46, W * 0.055);
+    }
+
+    function resize() {
+      computeLayout();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(canvas.clientWidth * dpr);
+      canvas.height = Math.round(canvas.clientHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      state.shovelSelected = false;
+      canvas.style.cursor = 'crosshair';
+    }
+
+    function beanTarget() {
+      const r = hudEls.bean.getBoundingClientRect();
+      const cr = canvas.getBoundingClientRect();
+      return { x: r.left + r.width / 2 - cr.left, y: r.top + r.height / 2 - cr.top };
+    }
+
+    /* ================= 手绘辅助 ================= */
+    function wobPath(x, y, r, seed, n, amp) {
+      n = n || 14;
+      amp = (amp === undefined) ? 0.05 : amp;
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const a = i / n * Math.PI * 2;
+        const rr = r * (1 + amp * Math.sin(seed * 13.7 + i * 1.7 + Math.sin(i * 0.9 + seed)));
+        const px = x + Math.cos(a) * rr;
+        const py = y + Math.sin(a) * rr * 0.94;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function inkFill(fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function inkLine() {
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+    }
+
+    function dot(x, y, r) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fill();
+    }
+
+    function facePair(x, y, dx, r, scared) {
+      for (let s = -1; s <= 1; s += 2) {
+        const ex = x + s * dx;
+        if (scared) {
+          ctx.beginPath();
+          ctx.arc(ex, y, r * 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        dot(ex, y, r);
+      }
+    }
+
+    function smile(x, y, w) {
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.quadraticCurveTo(x, y + w * 0.9, x + w, y);
+      inkLine();
+      ctx.stroke();
+    }
+
+    function roundRectPath(x, y, w, h, r) {
+      r = Math.min(r || 8, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function ease(f) { return 1 - (1 - f) * (1 - f); }
+
+    function wrapText(text, maxW) {
+      const lines = [];
+      let cur = '';
+      for (let i = 0; i < text.length; i++) {
+        const test = cur + text[i];
+        let w = 0;
+        if (ctx.measureText) {
+          const m = ctx.measureText(test);
+          w = m && m.width !== undefined ? m.width : 0;
+        }
+        const over = w > 0 ? w > maxW : cur.length > Math.floor(maxW / 14);
+        if (cur && over) {
+          lines.push(cur);
+          cur = text[i];
+        } else {
+          cur = test;
+        }
+      }
+      if (cur !== '') lines.push(cur);
+      if (!lines.length) lines.push('');
+      return { lines: lines };
+    }
+
+    /* ================= 植物绘制 ================= */
+    function drawPlant(p, t, size) {
+      const r = size || L.cell * 0.30;
+      const breathe = 1 + 0.045 * Math.sin(t * 2.2 + p.seed);
+      const s = r * breathe;
+      const shake = p.hurtT > 0 ? Math.sin(t * 70) * 2.5 : 0;
+      ctx.save();
+      ctx.translate(p.x + shake, p.y);
+      switch (p.type) {
+        case 'sunflower': drawSunflower(p, t, s); break;
+        case 'shooter': case 'frost': case 'twin': case 'cannon':
+          // 泡泡炮口后坐：发射瞬间向反方向轻微位移（加农炮自带 recoil）
+          ctx.save();
+          if (p.type !== 'cannon' && p.fireT > 0) {
+            ctx.translate(-s * 0.08 * (p.fireT / 0.25), 0);
+          }
+          drawShooter(p, t, s);
+          ctx.restore();
+          break;
+        case 'wall': drawWall(p, t, s); break;
+        case 'bomb': drawBomb(p, t, s); break;
+        case 'chewer': drawChewer(p, t, s); break;
+        case 'dream': drawDream(p, t, s); break;
+        case 'shield': drawShield(p, t, s); break;
+      }
+      ctx.restore();
+    }
+
+    function drawSunflower(p, t, s) {
+      const spread = p.produceT > 0 ? 1.18 : 1;
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2 + Math.sin(t * 1.4 + p.seed) * 0.06;
+        const px = Math.cos(a) * s * 1.12 * spread;
+        const py = Math.sin(a) * s * 1.05 * spread;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s * 0.30, s * 0.15, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd76a';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.restore();
+      }
+      wobPath(0, 0, s, 2, 16, 0.06);
+      inkFill('#ffe9a8');
+      // 头顶小花
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * s * 0.24, -s * 1.26 + Math.sin(a) * s * 0.24, s * 0.10, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffb6c1';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+        ctx.arc(0, -s * 1.26, s * 0.14, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        // 限定皮肤：通关横版闯关后，太阳花戴上小皇冠
+        if (sunSkinUnlocked) {
+          const cy = -s * 1.72;
+          ctx.fillStyle = '#ffd76a';
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.28, cy);
+          ctx.lineTo(-s * 0.28, cy - s * 0.16);
+          ctx.lineTo(-s * 0.14, cy - s * 0.08);
+          ctx.lineTo(0, cy - s * 0.22);
+          ctx.lineTo(s * 0.14, cy - s * 0.08);
+          ctx.lineTo(s * 0.28, cy - s * 0.16);
+          ctx.lineTo(s * 0.28, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ff8fb0';
+          ctx.beginPath(); ctx.arc(0, cy - s * 0.07, s * 0.055, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+        facePair(0, 0, s * 0.28, s * 0.09);
+        smile(0, s * 0.22, s * 0.15);
+      }
+
+    function drawShooter(p, t, s) {
+      const type = p.type;
+      if (type === 'cannon') { drawCannon(p, t, s); return; }
+      if (type === 'twin') {
+        for (const dx of [-0.58, 0.58]) {
+          ctx.save();
+          ctx.translate(dx * s * 0.9, 0);
+          wobPath(0, 0, s * 0.62, 3 + p.seed, 14, 0.05);
+          inkFill('#a9dcf2');
+          ctx.beginPath();
+          ctx.ellipse(-s * 0.48, s * 0.05, s * 0.24, s * 0.18, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#d9f0fa';
+          ctx.fill();
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(-s * 0.62, s * 0.05, s * 0.07, 0, Math.PI * 2);
+          ctx.fillStyle = '#1a1a1a';
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.3, -s * 0.45);
+        ctx.lineTo(s * 0.3, -s * 0.45);
+        inkLine();
+        ctx.stroke();
+        return;
+      }
+      const puff = p.fireT > 0 ? 1.12 : 1;
+      const bodyFill = type === 'frost' ? '#eaf6ff' : '#bfe6f5';
+      wobPath(0, 0, s * puff, 2, 16, 0.05);
+      inkFill(bodyFill);
+      // 吹泡嘴
+      ctx.beginPath();
+      ctx.ellipse(-s * 0.52, 0, s * 0.26, s * 0.20, 0, 0, Math.PI * 2);
+      ctx.fillStyle = type === 'frost' ? '#ffffff' : '#d9f0fa';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-s * 0.66, 0, s * 0.07, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fill();
+      if (type === 'frost') {
+        for (let i = 0; i < 3; i++) {
+          const a = i / 3 * Math.PI * 2 + 0.5;
+          const px = Math.cos(a) * s * 1.12, py = Math.sin(a) * s * 1.12;
+          ctx.beginPath();
+          ctx.moveTo(px - s * 0.14, py);
+          ctx.lineTo(px + s * 0.14, py);
+          ctx.moveTo(px, py - s * 0.14);
+          ctx.lineTo(px, py + s * 0.14);
+          ctx.strokeStyle = '#8fc9ec';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        if (p.fireT > 0) {
+          ctx.beginPath();
+          ctx.arc(-s * 0.85, -s * 0.05, s * 0.12 + (0.5 - p.fireT) * 0.25, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.8)';
+          ctx.fill();
+        }
+      }
+      facePair(0, 0, s * 0.30, s * 0.085);
+      smile(0, s * 0.25, s * 0.13);
+    }
+
+    function drawCannon(p, t, s) {
+      const recoil = p.fireT > 0 ? s * 0.18 : 0;
+      ctx.save();
+      ctx.translate(-recoil, 0);
+      const h = s * 0.32;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.95, -h);
+      ctx.lineTo(s * 0.65, -h);
+      ctx.quadraticCurveTo(s * 0.85, -h, s * 0.85, 0);
+      ctx.quadraticCurveTo(s * 0.85, h, s * 0.65, h);
+      ctx.lineTo(-s * 0.95, h);
+      ctx.closePath();
+      ctx.fillStyle = '#7fb2e0';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-s * 0.95, 0, s * 0.10, h * 1.15, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#cfe3f4';
+      ctx.fill();
+      ctx.stroke();
+      if (p.chargeT > 0) {
+        const g = 0.5 - p.chargeT;
+        ctx.beginPath();
+        ctx.arc(-s * 1.02, 0, s * 0.12 + g * s * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,224,138,' + (0.4 + 0.4 * Math.sin(t * 20)) + ')';
+        ctx.fill();
+      }
+      wobPath(0, 0, s * 0.62, 4, 14, 0.05);
+      ctx.fillStyle = '#7fb2e0';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      facePair(s * 0.15, 0, s * 0.16, s * 0.06);
+      ctx.restore();
+    }
+
+    function drawWall(p, t, s) {
+      ctx.save();
+      ctx.translate(p.hurtT > 0 ? Math.sin(t * 70) * 2.5 : 0, 0);
+      const x0 = -s * 0.95, y0 = -s * 0.85, w = s * 1.9, h = s * 1.7;
+      ctx.beginPath();
+      ctx.moveTo(x0 + 2, y0);
+      ctx.lineTo(x0 + w - 2, y0);
+      ctx.lineTo(x0 + w, y0 + h);
+      ctx.lineTo(x0, y0 + h);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(214,236,201,0.8)';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.5, -s * 0.4);
+      ctx.quadraticCurveTo(-s * 0.1, -s * 0.2, -s * 0.45, s * 0.15);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      facePair(0, -s * 0.05, s * 0.22, s * 0.065);
+      smile(0, s * 0.4, s * 0.16);
+      ctx.restore();
+    }
+
+    function drawBomb(p, t, s) {
+      const f = p.fuseT / CONFIG.PLANTS.bomb.fuse;
+      const grow = 1 + f * 0.22 + Math.sin(t * 22 + p.seed) * 0.025;
+      ctx.save();
+      ctx.translate(Math.sin(t * 30 + p.seed) * 1.5 * f, 0);
+      ctx.scale(grow, grow);
+      wobPath(0, 0, s, 5, 16, 0.07);
+      inkFill('#f29a9a');
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.35, -s * 0.5);
+      ctx.lineTo(-s * 0.1, -s * 0.2);
+      ctx.lineTo(-s * 0.4, s * 0.05);
+      ctx.lineTo(-s * 0.15, s * 0.35);
+      ctx.moveTo(s * 0.3, -s * 0.55);
+      ctx.lineTo(s * 0.5, -s * 0.15);
+      ctx.lineTo(s * 0.25, s * 0.2);
+      ctx.strokeStyle = '#c0392b';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(s * 0.2, -s * 0.85);
+      ctx.quadraticCurveTo(s * 0.55, -s * 1.05, s * 0.7, -s * 0.85);
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      dot(s * 0.75, -s * 0.82, 2.2);
+      facePair(0, 0, s * 0.24, s * 0.07);
+      ctx.restore();
+    }
+
+    // 糖块咀嚼者：深绿大嘴果冻，嘴巴一张一合，嘴边糖渣碎屑
+    function drawChewer(p, t, s) {
+      const chomp = Math.sin(t * 10 + p.seed) * 0.15;
+      wobPath(0, 0, s, 6, 16, 0.06);
+      inkFill('#5fae6b');
+      // 大嘴（朝右张开）
+      ctx.beginPath();
+      ctx.ellipse(s * 0.35, 0, s * 0.32, s * (0.22 + chomp), 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#3d7247';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // 眼睛
+      facePair(0, -s * 0.18, s * 0.22, s * 0.07);
+      // 糖渣碎屑
+      for (let i = 0; i < 3; i++) {
+        const a = t * 3 + i * 2.1;
+        ctx.beginPath();
+        ctx.arc(s * 0.75 + Math.cos(a) * s * 0.12, Math.sin(a * 1.3) * s * 0.22, s * 0.05, 0, Math.PI * 2);
+        ctx.fillStyle = '#c98a4b';
+        ctx.fill();
+      }
+    }
+
+    // 梦境果冻：淡紫果冻，月亮星星花纹，释放时发光
+    function drawDream(p, t, s) {
+      wobPath(0, 0, s, 8, 16, 0.06);
+      inkFill('#d9c6f0');
+      // 月亮
+      ctx.beginPath();
+      ctx.arc(-s * 0.3, -s * 0.2, s * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = '#b79ce8';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      // 星星
+      ctx.save();
+      ctx.translate(s * 0.35, -s * 0.15);
+      ctx.rotate(t * 0.8);
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = i / 5 * Math.PI * 2 - Math.PI / 2;
+        const ax = Math.cos(a) * s * 0.16, ay = Math.sin(a) * s * 0.16;
+        if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
+        const a2 = a + Math.PI / 5;
+        ctx.lineTo(Math.cos(a2) * s * 0.07, Math.sin(a2) * s * 0.07);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#ffd76a';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+      // 释放催眠泡泡时花纹发光
+      if (p.fireT > 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 1.15, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(183,156,232,' + (p.fireT / 0.25 * 0.7) + ')';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      facePair(0, s * 0.25, s * 0.25, s * 0.07);
+      smile(0, s * 0.42, s * 0.13);
+    }
+
+    function drawShield(p, t, s) {
+      ctx.save();
+      ctx.translate(p.hurtT > 0 ? Math.sin(t * 70) * 1.5 : 0, 0);
+      ctx.beginPath();
+      ctx.moveTo(-s * 1.15, s * 0.75);
+      ctx.quadraticCurveTo(-s * 1.15, -s * 0.95, 0, -s * 0.95);
+      ctx.quadraticCurveTo(s * 1.15, -s * 0.95, s * 1.15, s * 0.75);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,199,138,0.45)';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.7, -s * 0.55);
+      ctx.quadraticCurveTo(-s * 0.25, -s * 0.25, -s * 0.65, s * 0.1);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      const cracks = Math.max(0, 3 - p.hp);
+      if (cracks >= 1) {
+        ctx.beginPath();
+        ctx.moveTo(s * 0.35, -s * 0.5);
+        ctx.lineTo(s * 0.55, -s * 0.2);
+        ctx.lineTo(s * 0.3, 0);
+        ctx.strokeStyle = '#e67e22';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      if (cracks >= 2) {
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.5, s * 0.1);
+        ctx.lineTo(-s * 0.25, s * 0.4);
+        ctx.lineTo(-s * 0.55, s * 0.65);
+        ctx.strokeStyle = '#e67e22';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /* ================= 敌人绘制 ================= */
+    function drawEnemy(e, t) {
+      const r = e.r;
+      const y = e.y + (e.cfg.flying ? Math.sin(t * 2.6 + e.seed) * r * 0.18 : 0);
+      const slow = !!e.slowUntil;
+      ctx.save();
+      ctx.translate(e.x, y);
+      // 命中后仰：0.1 秒内向后倾斜
+      const tilt = e.knockT > 0 ? 0.12 * (e.knockT / 0.1) : 0;
+      ctx.rotate(e.cfg.flying
+        ? Math.sin(t * 2.6 + e.seed) * 0.05 + tilt
+        : (e.eating ? Math.sin(t * 8 + e.seed) * 0.05 : Math.sin(t * 3.2 + e.seed) * 0.08) + tilt);
+      switch (e.type) {
+        case 'blob': drawBlob(e, t, r); break;
+        case 'runner': drawRunner(e, t, r); break;
+        case 'glutton': drawGlutton(e, t, r); break;
+        case 'flyer': drawFlyer(e, t, r); break;
+        case 'boss': drawBoss(e, t, r); break;
+        case 'helmet': drawHelmet(e, t, r); break;
+        case 'splitter': drawSplitter(e, t, r); break;
+        case 'stone': drawStone(e, t, r); break;
+        case 'ghost': drawGhostBlob(e, t, r); break;
+      }
+      // 睡眠 Z 字
+      if (e.sleepUntil > state.gameTime) {
+        ctx.save();
+        ctx.font = '800 16px system-ui, sans-serif';
+        ctx.fillStyle = '#9b59b6';
+        ctx.textAlign = 'center';
+        const bobZ = Math.sin(t * 3 + e.seed) * 3;
+        ctx.fillText('Z', r * 0.4, -r * 1.3 + bobZ);
+        ctx.fillText('z', -r * 0.3, -r * 0.9 + bobZ * 0.6);
+        ctx.textAlign = 'left';
+        ctx.restore();
+      }
+      if (slow) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.35, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(143,201,236,0.8)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      // 命中闪白：0.1 秒内白色覆盖层淡出
+      if (e.hitFlash > 0) {
+        ctx.globalAlpha = Math.min(1, (e.hitFlash / 0.1) * 0.85);
+        ctx.fillStyle = '#ffffff';
+        wobPath(0, 0, r, e.seed, 16, 0.06);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      // 恐慌状态：汗滴
+      if (e.panic) {
+        ctx.beginPath();
+        ctx.arc(r * 0.55, -r * 0.4, r * 0.08, 0, Math.PI * 2);
+        ctx.fillStyle = '#8fc9ec';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawBlob(e, t, r) {
+      wobPath(0, 0, r, 7, 16, 0.07);
+      inkFill('#cfc3d8');
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.3, r * 0.15, r * 0.16, r * 0.12, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#7d6f8f';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      facePair(0, -r * 0.05, r * 0.22, r * 0.07);
+    }
+
+    function drawRunner(e, t, r) {
+      const ph = Math.sin(t * 16 + e.seed);
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(s * r * 0.3, r * 0.75);
+        ctx.lineTo(s * r * 0.3 + (ph > 0 ? r * 0.25 * (s > 0 ? 1 : -1) : 0), r * 1.2);
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.15, r * 0.85, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#b7adc4';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(s * r * 0.38, -r * 0.15, r * 0.18, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        dot(s * r * 0.42, -r * 0.13, r * 0.07);
+      }
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.2, r * 0.35, r * 0.07, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fill();
+    }
+
+    function drawGlutton(e, t, r) {
+      wobPath(0, 0, r * 1.05, 3, 16, 0.07);
+      inkFill('#c4b39c');
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.15, r * 0.35, r * 0.42, r * 0.3, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#8a7260';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.15, r * 0.2, r * 0.3, r * 0.12, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#5d4a3b';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.5, r * 0.15);
+      ctx.quadraticCurveTo(0, r * 0.9, r * 0.5, r * 0.1);
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      facePair(0, -r * 0.2, r * 0.3, r * 0.08);
+    }
+
+    function drawFlyer(e, t, r) {
+      for (const s of [-1, 1]) {
+        ctx.save();
+        ctx.translate(s * r * 0.85, -r * 0.15);
+        ctx.rotate(Math.sin(t * 14 + e.seed) * 0.7 * s);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.55, r * 0.24, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#e7dcf7';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.restore();
+      }
+      wobPath(0, 0, r, 11, 16, 0.06);
+      inkFill('#d9cbf0');
+      facePair(0, -r * 0.05, r * 0.25, r * 0.075);
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.25, r * 0.3, r * 0.1, r * 0.08, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fill();
+    }
+
+    function drawBoss(e, t, r) {
+      const angry = e.summonT > 0 || e.roaring > 0;
+      const grow = (angry ? 1.15 : 1) + Math.sin(t * 2.2 + e.seed) * 0.02;
+      ctx.save();
+      ctx.scale(grow, grow);
+      wobPath(0, 0, r, 9, 18, 0.06);
+      inkFill(e.rage ? '#b05555' : '#8a68b5'); // 狂暴时身体变红
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.42, -r * 0.85);
+      ctx.lineTo(-r * 0.42, -r * 1.15);
+      ctx.lineTo(-r * 0.14, -r * 0.95);
+      ctx.lineTo(0, -r * 1.25);
+      ctx.lineTo(r * 0.14, -r * 0.95);
+      ctx.lineTo(r * 0.42, -r * 1.15);
+      ctx.lineTo(r * 0.42, -r * 0.85);
+      ctx.closePath();
+      ctx.fillStyle = '#ffd76a';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(s * r * 0.4, r * 0.45, r * 0.12, 0, Math.PI * 2);
+        ctx.strokeStyle = '#6b4d94';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(s * r * 0.4, r * 0.45, r * 0.05, 0, Math.PI * 2);
+        ctx.fillStyle = '#6b4d94';
+        ctx.fill();
+      }
+      for (const s of [-1, 1]) {
+        const ex = s * r * 0.26;
+        ctx.beginPath();
+        ctx.arc(ex, -r * 0.15, r * 0.09, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffe28a';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        dot(ex, -r * 0.13, r * 0.045);
+        ctx.beginPath();
+        ctx.moveTo(ex - r * 0.14, -r * 0.34);
+        ctx.lineTo(ex + r * 0.14, -r * 0.22);
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      if (angry) {
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.2, r * 0.5, r * 0.3, r * 0.2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#4d346b';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.25, r * 0.35);
+        ctx.quadraticCurveTo(0, r * 0.62, r * 0.25, r * 0.35);
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 头盔团子：灰色团子 + 头顶小饼干头盔（带一颗糖粒）
+    function drawHelmet(e, t, r) {
+      wobPath(0, 0, r, 5, 16, 0.07);
+      inkFill('#c7bccf');
+      if (e.helmetAlive) {
+        // 饼干头盔
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.35, r * 0.55, Math.PI, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#d9a05b';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // 糖粒
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.85, r * 0.12, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff8fab';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else {
+        // 碎裂头盔残片
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.5, -r * 0.75);
+        ctx.lineTo(-r * 0.25, -r * 0.5);
+        ctx.lineTo(-r * 0.6, -r * 0.45);
+        ctx.strokeStyle = '#d9a05b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      facePair(0, r * 0.15, r * 0.22, r * 0.07);
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.25, r * 0.45, r * 0.13, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fill();
+    }
+
+    // 分身团子：身体中间虚线分割线
+    function drawSplitter(e, t, r) {
+      wobPath(0, 0, r, 10, 16, 0.07);
+      inkFill('#cfc3d8');
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.8);
+      ctx.lineTo(0, r * 0.8);
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      facePair(0, -r * 0.05, r * 0.24, r * 0.075);
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.3, r * 0.3, r * 0.14, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#7d6f8f';
+      ctx.fill();
+    }
+
+    // 石头团子：石灰色、带棱角
+    function drawStone(e, t, r) {
+      ctx.beginPath();
+      ctx.moveTo(-r, -r * 0.2);
+      ctx.lineTo(-r * 0.6, -r);
+      ctx.lineTo(r * 0.3, -r * 0.9);
+      ctx.lineTo(r, -r * 0.1);
+      ctx.lineTo(r * 0.7, r);
+      ctx.lineTo(-r * 0.5, r * 0.9);
+      ctx.closePath();
+      ctx.fillStyle = '#b8b0a8';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.2, -r * 0.6);
+      ctx.lineTo(r * 0.2, -r * 0.5);
+      ctx.lineTo(r * 0.1, r * 0.4);
+      ctx.strokeStyle = '#8f877f';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      facePair(0, -r * 0.05, r * 0.22, r * 0.07);
+    }
+
+    // 幽灵团子：半透明，催眠实体化后不透明
+    function drawGhostBlob(e, t, r) {
+      const solid = e.sleepUntil > state.gameTime;
+      ctx.save();
+      if (!solid) ctx.globalAlpha = 0.45;
+      wobPath(0, 0, r, 12, 16, 0.07);
+      ctx.fillStyle = '#d9d2ea';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // 幽灵尾巴
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.2, r * 0.7);
+      ctx.lineTo(-r * 0.3, r * 1.2);
+      ctx.lineTo(0, r * 0.9);
+      ctx.lineTo(r * 0.3, r * 1.2);
+      ctx.lineTo(r * 0.2, r * 0.7);
+      ctx.closePath();
+      ctx.fillStyle = '#d9d2ea';
+      ctx.fill();
+      ctx.stroke();
+      facePair(0, -r * 0.05, r * 0.22, r * 0.07);
+      ctx.restore();
+    }
+
+    /* ================= 婆婆绘制 ================= */
+    function drawGranny(t) {
+      const gx = GR.x, gy = GR.y, r = GR.r;
+      const bob = Math.sin(t * 1.5) * 1.4;
+      ctx.save();
+      ctx.translate(gx + r * 0.5, gy + r * 1.05 + bob);
+      wobPath(0, 0, r, 1, 16, 0.06);
+      ctx.fillStyle = '#cfe8c8';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // 围裙
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.6, r * 0.4);
+      ctx.lineTo(r * 0.6, r * 0.4);
+      ctx.lineTo(r * 0.45, r * 1.0);
+      ctx.lineTo(-r * 0.45, r * 1.0);
+      ctx.closePath();
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.6, r * 0.4);
+      ctx.quadraticCurveTo(-r * 0.85, r * 0.05, -r * 0.7, -r * 0.35);
+      ctx.moveTo(r * 0.6, r * 0.4);
+      ctx.quadraticCurveTo(r * 0.85, r * 0.05, r * 0.7, -r * 0.35);
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // 老花镜 + 眼睛
+      for (const s of [-1, 1]) {
+        const ex = s * r * 0.28;
+        ctx.beginPath();
+        ctx.arc(ex, -r * 0.15, r * 0.17, 0, Math.PI * 2);
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        dot(ex, -r * 0.14, r * 0.05);
+      }
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.11, -r * 0.15);
+      ctx.lineTo(r * 0.11, -r * 0.15);
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      // 嘴巴 + 腮红
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.18, r * 0.28);
+      ctx.quadraticCurveTo(0, r * 0.5, r * 0.18, r * 0.28);
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(s * r * 0.42, r * 0.1, r * 0.08, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,182,193,0.6)';
+        ctx.fill();
+      }
+      // 说话时镜片反光一闪
+      if (state.dialog) {
+        const gl = Math.sin(t * 6);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(r * 0.28, -r * 0.15, r * 0.17, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.fillRect(r * 0.28 - r * 0.2 + gl * r * 0.1, -r * 0.35, r * 0.07, r * 0.4);
+        ctx.restore();
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.font = '600 11px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#9a9a9a';
+      ctx.textAlign = 'center';
+      ctx.fillText('农场婆婆', gx + r * 0.5, gy + r * 2.05 + bob + 10);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
+
+    /* ================= 背景 / 草坪 ================= */
+    function drawBackground() {
+      ctx.fillStyle = '#faf8f5';
+      ctx.fillRect(0, 0, L.W, L.H);
+      // 淡彩彩虹（左上，缓慢飘动）
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      const rx = L.W * 0.72 + Math.sin(state.time * 0.05) * 12;
+      const ry = L.H * 0.1;
+      const colors = ['#ffb6c1', '#ffd76a', '#b7e3a1', '#9fd9ef'];
+      for (let i = 0; i < colors.length; i++) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 34 + i * 9, Math.PI, Math.PI * 2);
+        ctx.strokeStyle = colors[i];
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+      ctx.restore();
+      // 棉花糖云朵：5-8 朵、大小与速度各不相同
+      const CLOUDS = [
+        { s: 1.0, v: 0.010, y: 0.06, r: 40 },
+        { s: 1.4, v: 0.007, y: 0.12, r: 30 },
+        { s: 0.8, v: 0.016, y: 0.20, r: 46 },
+        { s: 1.2, v: 0.009, y: 0.08, r: 34 },
+        { s: 0.9, v: 0.014, y: 0.17, r: 38 },
+        { s: 1.6, v: 0.006, y: 0.14, r: 26 },
+        { s: 0.7, v: 0.018, y: 0.10, r: 44 }
+      ];
+      for (let i = 0; i < CLOUDS.length; i++) {
+        const c = CLOUDS[i];
+        const baseX = ((i * 0.37 + state.time * c.v) * L.W) % (L.W + 200) - 100;
+        const cy = L.H * c.y;
+        const s = c.s;
+        ctx.save();
+        ctx.globalAlpha = 0.45;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(baseX, cy, c.r * s, 15 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(baseX - 20 * s, cy + 5 * s, 20 * s, 11 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(baseX + 22 * s, cy + 5 * s, 22 * s, 12 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // 远景果冻山丘：浅粉/浅绿交替、轻微视差
+      function drawHills(color, baseY, amp, speed, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, baseY);
+        const bumps = 6;
+        for (let i = 0; i <= bumps; i++) {
+          const x = (i / bumps) * L.W;
+          const y = baseY - Math.abs(Math.sin(i * 1.7 + state.time * speed)) * amp;
+          ctx.quadraticCurveTo(x - L.W / bumps / 2, y - amp, x, y);
+        }
+        ctx.lineTo(L.W, L.H);
+        ctx.lineTo(0, L.H);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      const hillBase = Math.min(L.H - 16, L.by + L.bh + 8);
+      drawHills('#ffd9e6', hillBase + 26, 26, 0.05, 0.35);
+      drawHills('#d9f0d4', hillBase + 46, 20, 0.08, 0.35);
+      // 近处草地装饰：小花 + 棒棒糖
+      const y0 = Math.max(L.by + L.bh + 8, L.H - 70);
+      for (let i = 0; i < 6; i++) {
+        const x = 24 + i * 97 + ((i * 53) % 31);
+        const y = y0 + 8 + ((i * 37) % 22);
+        if (x > L.W - 30) continue;
+        ctx.save();
+        ctx.globalAlpha = 0.4;
+        if (i % 2 === 0) {
+          // 小花
+          for (let k = 0; k < 5; k++) {
+            const a = k / 5 * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 3, 0, Math.PI * 2);
+            ctx.fillStyle = k % 2 ? '#ffb6c1' : '#ffd76a';
+            ctx.fill();
+          }
+          ctx.beginPath();
+          ctx.arc(x, y, 3, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+        } else {
+          // 棒棒糖
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + 12);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(x, y - 3, 7, 0, Math.PI * 2);
+          ctx.fillStyle = '#9fd9ef';
+          ctx.fill();
+          ctx.stroke();
+          for (let k = 0; k < 3; k++) {
+            const a = k / 3 * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(x + Math.cos(a) * 3, y - 3 + Math.sin(a) * 3, 2, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+      ctx.strokeStyle = '#d8d2c8';
+      ctx.lineWidth = 1.2;
+      ctx.lineCap = 'round';
+      const g0 = Math.max(L.by + L.bh + 8, L.H - 70);
+      for (let y = g0; y < L.H; y += 9) {
+        const n = Math.floor(L.W / 46) + 1;
+        for (let i = 0; i < n; i++) {
+          const x = (i * 46 + ((y * 7) % 13)) % (L.W - 30);
+          ctx.beginPath();
+          ctx.moveTo(x, y + Math.sin(i) * 1.5);
+          ctx.lineTo(x + 16 + ((i * 13) % 9), y + Math.sin(i + 1) * 1.5);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 浓雾遮罩：浅粉+浅白双层叠加，覆盖行内只能看到模糊轮廓
+    function drawFog() {
+      if (!state.fog.rows.length) return;
+      ctx.save();
+      for (const r of state.fog.rows) {
+        const x = L.bx, y = L.by + r * L.cell, w = L.bw, h = L.cell;
+        ctx.globalAlpha = CONFIG.FOG.alpha;
+        ctx.fillStyle = '#fff5f7';
+        ctx.fillRect(x, y, w, h);
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#ffd2e1';
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y - 4, w, 8);
+        ctx.fillRect(x, y + h - 4, w, 8);
+      }
+      ctx.restore();
+    }
+
+    function drawGrid() {
+      ctx.strokeStyle = '#d8d2c8';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([5, 4]);
+      for (let r = 0; r <= CONFIG.ROWS; r++) {
+        const y = L.by + r * L.cell + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(L.bx, y);
+        ctx.lineTo(L.bx + L.bw, y);
+        ctx.stroke();
+      }
+      for (let c = 0; c <= CONFIG.COLS; c++) {
+        const x = L.bx + c * L.cell + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x, L.by);
+        ctx.lineTo(x, L.by + L.bh);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    /* ================= 糖豆 / 粒子 / 特效 ================= */
+    function drawSuns() {
+      for (const s of state.suns) {
+        const f = Math.min(1, s.t / s.dur);
+        const x = s.x + (s.tx - s.x) * ease(f);
+        const y = s.y + (s.ty - s.y) * ease(f);
+        const pulse = 1 + Math.sin(state.time * 8 + s.seed) * 0.06;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(pulse, pulse);
+        wobPath(0, 0, 11, 3, 12, 0.09);
+        ctx.fillStyle = '#ffd76a';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          const a = i / 4 * Math.PI * 2 + state.time * 1.2;
+          const px = Math.cos(a) * 15, py = Math.sin(a) * 15;
+          ctx.beginPath();
+          ctx.moveTo(px * 0.7, py * 0.7);
+          ctx.lineTo(px, py);
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawParticles() {
+      for (const p of state.particles) {
+        const a = Math.max(0, p.life / p.max);
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (p.type === 'pop') {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (1.4 - a * 0.4), 0, Math.PI * 2);
+          ctx.fillStyle = p.color || '#ffd76a';
+          ctx.fill();
+        } else if (p.type === 'splat') {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.size * (1.8 - a * 0.8), p.size * 0.55 * (1.8 - a * 0.8), 0, 0, Math.PI * 2);
+          ctx.fillStyle = p.color || '#cfc3d8';
+          ctx.fill();
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        } else if (p.type === 'spark') {
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 0.06, p.y - p.vy * 0.06);
+          ctx.strokeStyle = p.color || '#ffb066';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        } else if (p.type === 'ring') {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (1 - a), 0, Math.PI * 2);
+          ctx.strokeStyle = p.color || '#ff8fab';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else if (p.type === 'death') {
+          // 死亡：身体先膨胀再缩小消失
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (0.6 + 0.5 * Math.sin(a * Math.PI)), 0, Math.PI * 2);
+          ctx.fillStyle = p.color || '#b9aed0';
+          ctx.fill();
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        } else if (p.type === 'text') {
+          ctx.font = '700 15px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx.fillStyle = p.color || '#e0a800';
+          ctx.fillText(p.text, p.x, p.y);
+        }
+        ctx.restore();
+      }
+    }
+
+    /* ================= 太妃糖块 / 糖果陨石 ================= */
+    function drawTaffy(t) {
+      const s = L.cell * 0.38;
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      if (t.chewing) ctx.translate(Math.sin(state.time * 20) * 2, 0);
+      const j = s * 0.18;
+      ctx.beginPath();
+      ctx.moveTo(-s, -s);
+      ctx.lineTo(-s + j, -s - j * 0.5);
+      ctx.lineTo(-s + j * 2, -s);
+      ctx.lineTo(-s + j * 3, -s - j * 0.5);
+      ctx.lineTo(-s + j * 4, -s);
+      ctx.lineTo(-s + j * 5, -s - j * 0.5);
+      ctx.lineTo(s, -s);
+      ctx.lineTo(s, -s + j);
+      ctx.lineTo(s + j * 0.5, -s + j * 2);
+      ctx.lineTo(s, -s + j * 3);
+      ctx.lineTo(s + j * 0.5, -s + j * 4);
+      ctx.lineTo(s, -s + j * 5);
+      ctx.lineTo(s, s);
+      ctx.lineTo(s - j, s + j * 0.5);
+      ctx.lineTo(s - j * 2, s);
+      ctx.lineTo(s - j * 3, s + j * 0.5);
+      ctx.lineTo(s - j * 4, s);
+      ctx.lineTo(s - j * 5, s + j * 0.5);
+      ctx.lineTo(-s, s);
+      ctx.lineTo(-s, s - j);
+      ctx.lineTo(-s - j * 0.5, s - j * 2);
+      ctx.lineTo(-s, s - j * 3);
+      ctx.lineTo(-s - j * 0.5, s - j * 4);
+      ctx.lineTo(-s, s - j * 5);
+      ctx.closePath();
+      ctx.fillStyle = '#c98a4b';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.6, -s * 0.2);
+      ctx.lineTo(s * 0.6, -s * 0.2);
+      ctx.moveTo(-s * 0.4, s * 0.3);
+      ctx.lineTo(s * 0.5, s * 0.3);
+      ctx.strokeStyle = '#a86a33';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawSlimes() {
+      for (const s of state.slimes) {
+        const a = Math.min(1, s.life / CONFIG.SLIME.life);
+        ctx.save();
+        ctx.globalAlpha = a * 0.7;
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y, L.cell * 0.3, L.cell * 0.14, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#9fd69f';
+        ctx.fill();
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawMeteors() {
+      for (const mt of state.meteors) {
+        if (mt.done) continue;
+        const local = mt.t - mt.delay;
+        if (local < 0) continue;
+        ctx.beginPath();
+        ctx.ellipse(mt.x, mt.y, L.cell * 0.42, L.cell * 0.2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(26,26,26,' + (local < mt.warn ? 0.35 + 0.25 * Math.sin(state.time * 8) : 0.45) + ')';
+        ctx.fill();
+        if (local >= mt.warn) {
+          const f = Math.min(1, (local - mt.warn) / mt.fall);
+          const my = mt.y - (mt.y + L.cell * 1.2) * (1 - f);
+          const R = L.cell * 0.28; // 与格子尺寸一致
+          ctx.save();
+          ctx.translate(mt.x, my);
+          ctx.rotate(state.time * 6 + mt.seed);
+          // 白色短棍
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = Math.max(2, R * 0.18);
+          ctx.beginPath();
+          ctx.moveTo(0, R * 1.35);
+          ctx.lineTo(0, R * 0.35);
+          ctx.stroke();
+          // 彩色螺旋纹圆盘
+          ctx.beginPath();
+          ctx.arc(0, 0, R, 0, Math.PI * 2);
+          ctx.fillStyle = '#ff9eb5';
+          ctx.fill();
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          for (let i = 0; i < 5; i++) {
+            const a = i / 5 * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a) * R, Math.sin(a) * R);
+            ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+            ctx.lineWidth = Math.max(1.5, R * 0.12);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.arc(0, 0, R * 0.5, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255,215,106,0.9)';
+          ctx.lineWidth = R * 0.14;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    /* ================= 预览 / 横幅 / 碎片 ================= */
+    // 悬停格子高亮（网格吸附，不跟随鼠标；预览图标已改为 CSS div 跟随）
+    function drawHoverCell() {
+      if (!state.hover) return;
+      const r = state.hover.r, c = state.hover.c;
+      const x = L.bx + c * L.cell + 1;
+      const y = L.by + r * L.cell + 1;
+      const s = L.cell - 2;
+      // 铲子模式：可铲红/灰高亮
+      if (state.shovelSelected) {
+        const hasPlant = state.plants.some(function (p) { return p.row === r && p.col === c; });
+        ctx.fillStyle = hasPlant ? 'rgba(220,120,120,0.25)' : 'rgba(160,160,160,0.15)';
+        ctx.fillRect(x, y, s, s);
+        ctx.strokeStyle = hasPlant ? 'rgba(220,90,90,0.85)' : 'rgba(150,150,150,0.5)';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, y, s, s);
+        return;
+      }
+      // 当前悬停格子：半透明蓝色边框高亮，视觉上明确标识将要种植的位置
+      ctx.fillStyle = 'rgba(74,144,226,0.10)';
+      ctx.fillRect(x, y, s, s);
+      ctx.strokeStyle = 'rgba(74,144,226,0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x, y, s, s);
+    }
+
+    function drawBanner() {
+      if (state.phase !== 'prep') return;
+      const sec = Math.max(1, Math.ceil(state.prepT));
+      const cx = L.W / 2, cy = L.H * 0.42;
+      const w = Math.min(320, L.W - 32), h = 86;
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      roundRectPath(cx - w / 2, cy - h / 2, w, h, 12);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#1a1a1a';
+      ctx.textAlign = 'center';
+      ctx.font = '700 16px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('下一波即将到来...', cx, cy - 12);
+      ctx.font = '800 34px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(String(sec), cx, cy + 28);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
+
+    function drawFrag() {
+      const f = state.frag;
+      if (!f) return;
+      const k = Math.min(1, f.t / f.dur);
+      const x = f.x0 + (f.x1 - f.x0) * ease(k);
+      const y = f.y0 + (f.y1 - f.y0) * ease(k);
+      const scale = 0.7 + 0.8 * ease(k);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(k * 6);
+      ctx.scale(scale, scale);
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.lineTo(0, -10);
+      ctx.stroke();
+      ctx.fillStyle = '#6fae4f';
+      for (let i = -1; i <= 2; i++) {
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.ellipse(s * 5, -4 + i * 4, 3.5, 5.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(x, y, 26 * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(111,174,79,' + (0.4 + 0.4 * Math.sin(state.time * 6)) + ')';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    /* ================= 婆婆对话框（放大版） ================= */
+    // 面板内左侧婆婆头像
+    function drawGrannyAvatar(x, y, h, t) {
+      const r = h * 0.42;
+      const cx = x + h * 0.5;
+      const cy = y + h * 0.52;
+      ctx.save();
+      ctx.translate(cx, cy);
+      wobPath(0, 0, r, 1, 16, 0.06);
+      ctx.fillStyle = '#cfe8c8';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.55, r * 0.35);
+      ctx.lineTo(r * 0.55, r * 0.35);
+      ctx.lineTo(r * 0.42, r * 0.95);
+      ctx.lineTo(-r * 0.42, r * 0.95);
+      ctx.closePath();
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.stroke();
+      for (const s of [-1, 1]) {
+        const ex = s * r * 0.28;
+        ctx.beginPath();
+        ctx.arc(ex, -r * 0.15, r * 0.17, 0, Math.PI * 2);
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        dot(ex, -r * 0.14, r * 0.05);
+      }
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.11, -r * 0.15);
+      ctx.lineTo(r * 0.11, -r * 0.15);
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.18, r * 0.28);
+      ctx.quadraticCurveTo(0, r * 0.5, r * 0.18, r * 0.28);
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBubble() {
+      const d = state.dialog;
+      if (!d) return;
+      // 宽 = 屏幕宽 40%，基础高 = 屏高 15%
+      const bw = Math.max(320, Math.min(L.W * 0.4, 760));
+      const baseH = Math.max(130, L.H * 0.15);
+      const font = '700 20px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.font = font;
+      const text = d.lines[d.idx].text.slice(0, d.chars);
+      const avatarW = baseH * 0.62;
+      const textMaxW = Math.max(120, bw - avatarW - 36);
+      const wrapped = wrapText(text, textMaxW);
+      const lh = 28, padY = 16;
+      const textH = wrapped.lines.length * lh;
+      // 超过两行自动增高
+      const bh = Math.max(baseH, textH + padY * 2 + 10);
+      const bx = (L.W - bw) / 2;
+      const by = L.H - bh - 24;
+      ctx.save();
+      roundRectPath(bx, by, bw, bh, 10);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // 左侧婆婆头像（高 = 面板高 80%）
+      const avatarH = bh * 0.8;
+      drawGrannyAvatar(bx + 10, by + (bh - avatarH) / 2, avatarH, state.time);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.font = font;
+      for (let i = 0; i < wrapped.lines.length; i++) {
+        ctx.fillText(wrapped.lines[i], bx + avatarW + 18, by + padY + 22 + i * lh);
+      }
+      if (d.typing && Math.sin(state.time * 10) > -0.2) {
+        const last = wrapped.lines[wrapped.lines.length - 1] || '';
+        ctx.fillText('▍', bx + avatarW + 18 + ctx.measureText(last).width + 4, by + padY + 22 + (wrapped.lines.length - 1) * lh);
+      }
+      ctx.restore();
+    }
+
+    /* ================= 总渲染 ================= */
+    function render() {
+      ctx.clearRect(0, 0, L.W, L.H);
+      ctx.save();
+      // 屏幕震动：按剩余强度随机平移整幅画面
+      if (state.shake.t > 0) {
+        const f = Math.min(1, state.shake.t / (state.shake.dur || 1));
+        ctx.translate(
+          (Math.random() * 2 - 1) * state.shake.mag * f,
+          (Math.random() * 2 - 1) * state.shake.mag * f
+        );
+      }
+      drawBackground();
+      drawGrid();
+      for (const t of state.taffy) drawTaffy(t);
+      drawSlimes();
+      for (const p of state.plants) { if (p.kind !== 'shield') drawPlant(p, state.time); }
+      for (const p of state.plants) { if (p.kind === 'shield') drawPlant(p, state.time); }
+      for (const e of state.enemies) drawEnemy(e, state.time);
+      drawProjectiles();
+      drawSuns();
+      drawParticles();
+      drawMeteors();
+      drawFog();
+      drawGranny(state.time);
+      if (state.frag) drawFrag();
+      drawBubble();
+      drawHoverCell();
+      drawBanner();
+      // 底线红闪：屏幕边缘红色描边
+      if (state.flashT > 0) {
+        ctx.strokeStyle = 'rgba(220,60,60,' + (state.flashT * 0.6) + ')';
+        ctx.lineWidth = 24;
+        ctx.strokeRect(0, 0, L.W, L.H);
+      }
+      ctx.restore();
+    }
+
+    function drawProjectiles() {
+      for (const pr of state.projectiles) {
+        const rr = pr.r;
+        if (pr.pierce) {
+          ctx.save();
+          ctx.translate(pr.x, pr.y);
+          ctx.rotate(pr.t || 0);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rr * 1.6, rr, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#7fb2e0';
+          ctx.fill();
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.restore();
+        } else if (pr.type === 'dream') {
+          // 催眠泡泡：淡紫柔光
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, rr * 1.4, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(183,156,232,0.35)';
+          ctx.fill();
+          wobPath(pr.x, pr.y, rr, pr.seed, 10, 0.08);
+          ctx.fillStyle = '#dccaf4';
+          ctx.fill();
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          // 拖尾在弹丸身后（左侧），配合向右飞行
+          ctx.moveTo(pr.x - rr * 1.8, pr.y);
+          ctx.lineTo(pr.x, pr.y);
+          ctx.strokeStyle = 'rgba(191,230,245,0.9)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          wobPath(pr.x, pr.y, rr, pr.seed, 10, 0.08);
+          ctx.fillStyle = pr.type === 'frost' ? '#d8f0ff' : '#bfe6f5';
+          ctx.fill();
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        }
+      }
+    }
+
+    /* ================= 对话 ================= */
+    function showBubble(lines, cb) {
+      const norm = lines.map(function (l) {
+        return typeof l === 'string' ? { text: l } : l;
+      });
+      state.dialog = { lines: norm, idx: 0, chars: 0, typing: true, timer: 0, cb: cb || null };
+    }
+
+    function updateDialog(dt) {
+      const d = state.dialog;
+      if (d.typing) {
+        d.chars += CONFIG.TYPE_CHARS_PER_S * dt;
+        if (d.chars >= d.lines[d.idx].text.length) {
+          d.chars = d.lines[d.idx].text.length;
+          d.typing = false;
+          d.timer = 0;
+        }
+      } else {
+        d.timer += dt * 1000;
+        if (d.timer >= CONFIG.DIALOGUE_HOLD_MS) dialogNext();
+      }
+    }
+
+    function dialogTap() {
+      const d = state.dialog;
+      if (!d) return;
+      if (d.typing) {
+        d.chars = d.lines[d.idx].text.length;
+        d.typing = false;
+        d.timer = 0;
+      } else {
+        dialogNext();
+      }
+    }
+
+    function dialogNext() {
+      const d = state.dialog;
+      d.idx++;
+      if (d.idx >= d.lines.length) {
+        const cb = d.cb;
+        state.dialog = null;
+        if (cb) cb();
+        return;
+      }
+      d.chars = 0;
+      d.typing = true;
+      d.timer = 0;
+    }
+
+    function showTips() {
+      if (state.dialog) return;
+      const line = CONFIG.TIPS[state.tipIdx % CONFIG.TIPS.length];
+      state.tipIdx++;
+      showBubble([line]);
+    }
+
+    /* ================= 粒子 ================= */
+    function splat(x, y, color) {
+      state.particles.push({ type: 'splat', x: x, y: y, vx: 0, vy: 0, life: 0.8, max: 0.8, size: L.cell * 0.18, color: color });
+    }
+
+    // 屏幕震动：轻 1px/0.05s，重 2px/0.1s，同帧多次触发取更强值
+    function addShake(mag, dur) {
+      if (state.shake.t > 0) {
+        state.shake.t = Math.max(state.shake.t, dur);
+        state.shake.mag = Math.max(state.shake.mag, mag);
+      } else {
+        state.shake.t = dur;
+        state.shake.mag = mag;
+        state.shake.dur = dur;
+      }
+    }
+
+    function ring(x, y) {
+      state.particles.push({ type: 'ring', x: x, y: y, vx: 0, vy: 0, life: 0.45, max: 0.45, size: L.cell * 0.9, color: '#ff8fab' });
+    }
+
+    function sparks(x, y, n, color) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 80 + Math.random() * 120;
+        state.particles.push({
+          type: 'spark', x: x, y: y,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: 0.5 + Math.random() * 0.3, max: 0.8, size: 0, color: color
+        });
+      }
+    }
+
+    function textParticle(text, x, y, color) {
+      state.particles.push({ type: 'text', text: text, x: x, y: y, vx: 0, vy: -24, life: 0.9, max: 0.9, size: 0, color: color });
+    }
+
+    function updateParticles(dt) {
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.type === 'text') p.vy += 60 * dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+    }
+
+    /* ================= 种植 ================= */
+    // 共享坐标源：格子(r,c)的中心点（canvas 本地 CSS 像素）
+    function cellCenter(r, c) {
+      return { x: L.bx + (c + 0.5) * L.cell, y: L.by + (r + 0.5) * L.cell };
+    }
+
+    // 第3关糖豆通胀后的造价（向上取整）
+    function inflatedCost(type) {
+      return Math.ceil(CONFIG.PLANTS[type].cost * (1 + state.inflationRate));
+    }
+
+    // 鼠标/触点的 canvas 本地坐标 → 草坪行列
+    // 种植判定覆盖全部 5 行（row 0-4）；水平越界返回 null（不可放置）
+    // 底部热区内锁定最后一行（row 4），超出热区返回 null
+    function cellFromPos(px, py) {
+      const c = Math.floor((px - L.bx) / L.cell);
+      if (c < 0 || c >= CONFIG.COLS) return null;
+      if (py < L.by) return null;
+      let r = Math.floor((py - L.by) / L.cell);
+      if (r >= CONFIG.ROWS) {
+        const bottomLimit = L.by + L.bh + L.cell * CONFIG.BOTTOM_HOT_ZONE_CELLS;
+        if (py > bottomLimit) return null;
+        r = CONFIG.ROWS - 1; // 底部热区：锁定最后一行
+      }
+      return { r: r, c: c };
+    }
+
+    // GM 调试：打印鼠标原始坐标、canvas 左上角、换算后行列
+    function logPlacement(e, p, cell) {
+      if (!CONFIG.DEBUG_PLACEMENT) return;
+      const r = canvas.getBoundingClientRect();
+      console.log('[果冻防线][GM] clientX/Y=', e.clientX, e.clientY,
+        '| canvasRect=', r.left.toFixed(1), r.top.toFixed(1),
+        '| local=', p.x.toFixed(1), p.y.toFixed(1),
+        '| cell=', cell ? (cell.r + ',' + cell.c) : 'null');
+    }
+
+    function placePlant(cell) {
+      // 防御：任何越界行列都直接拒绝，确保只有 5 行×9 列内可种植
+      if (cell.r < 0 || cell.r >= CONFIG.ROWS || cell.c < 0 || cell.c >= CONFIG.COLS) return;
+      const type = state.selected;
+      const cfg = CONFIG.PLANTS[type];
+      const cost = inflatedCost(type);
+      if (state.beans < cost) { GC.toast('糖豆不够啦～', 'bad'); return; }
+      const cellPlants = state.plants.filter(function (p) { return p.row === cell.r && p.col === cell.c; });
+      const taffyHere = state.taffy.some(function (t) { return t.row === cell.r && t.col === cell.c; });
+      if (type === 'chewer') {
+        if (!taffyHere || cellPlants.length > 0) {
+          GC.toast('糖块咀嚼者要种在太妃糖块上哦', 'bad');
+          return;
+        }
+      } else if (type === 'shield') {
+        if (cellPlants.length === 0 || cellPlants.some(function (p) { return p.kind === 'shield'; }) || taffyHere) {
+          GC.toast('南瓜护盾要罩在果冻伙伴上哦', 'bad');
+          return;
+        }
+      } else if (cellPlants.length > 0 || taffyHere) {
+        GC.toast('这里已经有果冻伙伴或太妃糖块啦', 'bad');
+        return;
+      }
+      state.beans -= cost;
+      state.cd[type] = cfg.cd || CONFIG.PLANT_COOLDOWN_MS;
+      // 所有植物统一占用 1×1 格子，锚点即当前格子的行列
+      const center = cellCenter(cell.r, cell.c);
+      state.plants.push({
+        id: 'p' + Date.now() + Math.floor(Math.random() * 9999),
+        type: type,
+        kind: cfg.kind,
+        row: cell.r,
+        col: cell.c,
+        x: center.x,
+        y: center.y,
+        hp: cfg.hp,
+        maxHp: cfg.hp,
+        seed: Math.random() * 100,
+        hurtT: 0, produceT: 0, fireT: 0, fuseT: 0, chargeT: 0, hitT: 0,
+        eatT: 0, chewTick: 0
+      });
+      if (type === 'chewer') {
+        const tt = state.taffy.find(function (t) { return t.row === cell.r && t.col === cell.c; });
+        if (tt) {
+          tt.chewing = true;
+          tt.chewEnd = state.gameTime + CONFIG.TAFFY.eatTime;
+        }
+      }
+      sfx.play(type === 'chewer' ? 'chew' : 'plant');
+      GC.playClick();
+      cancelSelect();
+      updateHud();
+    }
+
+    // 铲除：移除该格全部植物（护盾与被罩植物），每株返还 ceil(造价*50%)
+    function digCell(cell) {
+      const cellPlants = state.plants.filter(function (p) { return p.row === cell.r && p.col === cell.c; });
+      if (!cellPlants.length) {
+        GC.toast('这里没有植物可铲除', 'bad');
+        return;
+      }
+      let refund = 0;
+      for (const p of cellPlants.slice()) {
+        refund += Math.ceil(CONFIG.PLANTS[p.type].cost * CONFIG.SHOVEL.refundRatio);
+        removePlant(p);
+        splat(p.x, p.y, '#d8d2c8');
+      }
+      state.beans += refund;
+      GC.playClick();
+      GC.toast('铲除返还 +' + refund + ' 糖豆', 'good');
+      updateHud();
+    }
+
+    function cancelSelect() {
+      state.selected = null;
+      state.shovelSelected = false;
+      state.hover = null;
+      state.pointer = null;
+      canvas.style.cursor = 'crosshair';
+    }
+
+    function removePlant(p) {
+      const i = state.plants.indexOf(p);
+      if (i >= 0) state.plants.splice(i, 1);
+      if (p.kind !== 'shield') {
+        for (let j = state.plants.length - 1; j >= 0; j--) {
+          const q = state.plants[j];
+          if (q.kind === 'shield' && q.row === p.row && q.col === p.col) state.plants.splice(j, 1);
+        }
+      }
+    }
+
+    function shieldAt(plant) {
+      for (const p of state.plants) {
+        if (p.kind === 'shield' && p.row === plant.row && p.col === plant.col) return p;
+      }
+      return null;
+    }
+
+    /* ================= 波次 / 敌人 ================= */
+    function rowY(row) { return L.by + (row + 0.5) * L.cell; }
+
+    // 按波次节奏排程：按类型间隔 / 前N只引导后加速 / 全波同刻 / Boss 波
+    function buildSchedule(i) {
+      const wave = CONFIG.LEVELS[state.level].waves[i];
+      const pace = CONFIG.PACING[state.level][i];
+      const parts = wave.slice().sort(function (a, b) {
+        return (a[0] === 'boss' ? 0 : 1) - (b[0] === 'boss' ? 0 : 1);
+      });
+      const t0 = CONFIG.FIRST_SPAWN_DELAY_MS / 1000;
+      const schedule = [];
+      // 全波同时涌入：一字排开同刻从右侧进入（行内微小错位）
+      if (pace.surge) {
+        let idx = 0;
+        for (const part of parts) {
+          for (let k = 0; k < part[1]; k++) {
+            schedule.push({ type: part[0], at: t0, shift: idx++ * 0.05 });
+          }
+        }
+        return schedule;
+      }
+      // Boss 波：Boss 单独出场，前 10 秒不刷怪，之后每 5 秒从两侧行补 2 只贪吃
+      if (pace.bossWave) {
+        const bossPart = parts.find(function (p) { return p[0] === 'boss'; });
+        const rest = parts.filter(function (p) { return p[0] !== 'boss'; });
+        if (bossPart) schedule.push({ type: 'boss', at: t0, shift: 0 });
+        const blobPart = rest.find(function (p) { return p[0] === 'blob'; });
+        const blobCount = blobPart ? blobPart[1] : 0;
+        for (let k = 0; k < blobCount; k += 2) {
+          const t = t0 + 10 + (k / 2) * 5;
+          schedule.push({ type: 'blob', at: t, row: 0, shift: 0 });
+          schedule.push({ type: 'blob', at: t, row: CONFIG.ROWS - 1, shift: 0.05 });
+        }
+        for (const part of rest) {
+          if (part[0] === 'blob') continue;
+          for (let k = 0; k < part[1]; k++) {
+            schedule.push({ type: part[0], at: t0 + 10, row: Math.floor(CONFIG.ROWS / 2), shift: 0 });
+          }
+        }
+        return schedule;
+      }
+      // 按类型间隔逐个出现（如贪吃 1.5s、奔跑 2s）
+      if (pace.types) {
+        let t = t0;
+        for (const part of parts) {
+          const iv = pace.types[part[0]] || 2;
+          for (let k = 0; k < part[1]; k++) {
+            schedule.push({ type: part[0], at: t });
+            t += iv;
+          }
+        }
+        return schedule;
+      }
+      // 均匀逐个 / 前 N 只引导（gap）后加速（rush）
+      let t = t0;
+      let n = 0;
+      for (const part of parts) {
+        for (let k = 0; k < part[1]; k++) {
+          schedule.push({ type: part[0], at: t });
+          n++;
+          // 第 n 只之后（n >= lead）改用 rush 间隔，保证引导末尾即开始加速
+          const gap = (pace.lead && n < pace.lead) ? pace.gap : (pace.rush || pace.gap);
+          t += gap;
+        }
+      }
+      return schedule;
+    }
+
+    function startWave(i) {
+      state.waveIdx = i;
+      state.spawnSchedule = buildSchedule(i);
+      state.spawnT = 0;
+      state.phase = 'fighting';
+      sfx.play('wave');
+      updateHud();
+      const meta = (CONFIG.META[state.level] || [])[i] || {};
+      // 浓雾
+      if (meta.fogEvery) state.fog.next = meta.fogEvery;
+      // 最后一波提示
+      if (meta.tipType === 'last' && !state.tipsShown.last) {
+        state.tipsShown.last = true;
+        showBubble(CONFIG.DIALOGUES.tipLast);
+      }
+    }
+
+    // 全局波序（1 起）：第1关 4 波、第2关 5 波、第3关 6 波累加
+    function globalWaveIndex() {
+      let k = 0;
+      for (let lv = 0; lv < state.level; lv++) k += CONFIG.LEVELS[lv].waves.length;
+      k += state.waveIdx + 1;
+      return k;
+    }
+
+    function spawnEnemy(type, row, shift) {
+      const cfg = CONFIG.ENEMIES[type];
+      // 第2关起逐波强化：血量每波 +5%；第2关第3波起移速每波 +3%
+      const sc = CONFIG.WAVE_SCALING;
+      const k = globalWaveIndex();
+      const hpMult = state.level >= 1 ? 1 + sc.hpPerWave * (k - 4) : 1;
+      let speedMult = 1;
+      if (state.level >= 1 && state.waveIdx >= sc.speedFromWave - 1) speedMult += sc.speedPerWave * (k - 6);
+      if (state.level >= 2) speedMult += sc.l3SpeedPerWave * (k - 9);
+      // Boss 豁免波次缩放：始终按基础值（25 血 / 极慢速）
+      const bossExempt = type === 'boss';
+      const hp = cfg.hp * (bossExempt ? 1 : hpMult);
+      const speedScale = bossExempt ? 1 : speedMult;
+      const e = {
+        type: type,
+        cfg: cfg,
+        row: row,
+        // 出生点：强制在草坪最右列右边界至少 1 格之外
+        x: Math.max(L.bx + L.bw + L.cell * 1.2, L.bx + L.bw + L.cell) + (shift || 0) * L.cell,
+        y: rowY(row),
+        r: L.cell * (cfg.boss ? 0.33 : 0.22), // 单格小体型 Boss，约 1.5 倍普通团子
+        hp: hp,
+        maxHp: hp,
+        speedScale: speedScale,
+        t: Math.random() * 10,
+        seed: Math.random() * 100,
+        dmgTaken: 0,
+        eating: false,
+        slowUntil: 0,
+        hurtT: 0,
+        summonT: 0,
+        hitFlash: 0,
+        knockT: 0,
+        helmetAlive: cfg.helmet ? true : false,
+        sleepUntil: 0,
+        carryMini: type === 'flyer' ? Math.random() < CONFIG.FLYER_CARRY_CHANCE : false,
+        retargetT: 0,
+        panic: false,
+        roarBuffUntil: 0,
+        slimeBuffUntil: 0,
+        frostStacks: 0,
+        freezeUntil: 0,
+        dazeUntil: 0,
+        diveT: type === 'flyer' ? CONFIG.FLYER_DIVE.every : 0,
+        ghostSolid: false,
+        rage: false
+      };
+      state.enemies.push(e);
+      // 首次出场提示（按波次 META）
+      if (type !== 'boss') {
+        const meta = (CONFIG.META[state.level] || [])[state.waveIdx] || {};
+        if (meta.tipType === type && !state.tipsShown[type]) {
+          state.tipsShown[type] = true;
+          const key = 'tip' + type.charAt(0).toUpperCase() + type.slice(1);
+          if (CONFIG.DIALOGUES[key]) showBubble(CONFIG.DIALOGUES[key]);
+        }
+      }
+      if (cfg.boss) {
+        sfx.play('boss');
+        // 简短出场：屏幕震动 + 顶部血条立即出现
+        addShake(2, 0.5);
+        if (!state.bossIntroShown) {
+          state.bossIntroShown = true;
+          showBubble(CONFIG.DIALOGUES.bossIntro);
+        }
+        state.bossAlive = true;
+        state.bossHp = e.hp;
+        state.bossMaxHp = e.maxHp;
+        showBossBar();
+      }
+      return e;
+    }
+
+    function updateSpawn(dt) {
+      if (state.phase !== 'fighting') return;
+      if (!state.spawnSchedule.length) return;
+      // 开局保护：每关首波首怪出现后 10 秒内，场上同时最多 2 只
+      if (state.protectT > 0) {
+        state.protectT = Math.max(0, state.protectT - dt);
+        if (state.enemies.length >= CONFIG.OPENING_PROTECT.maxAlive) return;
+      }
+      state.spawnT += dt;
+      // 到点即逐个生成
+      while (state.spawnSchedule.length && state.spawnSchedule[0].at <= state.spawnT) {
+        const item = state.spawnSchedule.shift();
+        spawnEnemy(
+          item.type,
+          item.row !== undefined ? item.row : Math.floor(Math.random() * CONFIG.ROWS),
+          item.shift || 0
+        );
+        if (!state.protectArmed) {
+          state.protectArmed = true;
+          state.protectT = CONFIG.OPENING_PROTECT.seconds;
+        }
+      }
+    }
+
+    function findTarget(e) {
+      let best = null;
+      for (const p of state.plants) {
+        if (p.row !== e.row) continue;
+        if (CONFIG.PLANTS[p.type].passable) continue;
+        const pr = p.x + L.cell * 0.34;
+        const pl = p.x - L.cell * 0.34;
+        if (e.x - e.r <= pr && e.x >= pl) {
+          if (!best || p.x > best.x) best = p;
+        }
+      }
+      return best;
+    }
+
+    function rowHasWall(row) {
+      return state.plants.some(function (p) { return p.row === row && p.kind === 'wall'; });
+    }
+
+    // 分身粘液：持续 3 秒，经过的敌人移速 +20%
+    function updateSlimes(dt) {
+      for (let i = state.slimes.length - 1; i >= 0; i--) {
+        const s = state.slimes[i];
+        s.life -= dt;
+        if (s.life <= 0) { state.slimes.splice(i, 1); continue; }
+        for (const e of state.enemies) {
+          if (e.row === s.row && Math.abs(e.x - s.x) < L.cell * 0.6) {
+            e.slimeBuffUntil = state.gameTime + CONFIG.SLIME.buffDur;
+          }
+        }
+      }
+    }
+
+    // Boss 吞噬目标：同排前方 3 格内最近的植物
+    function bossDevourTarget(e) {
+      let best = null;
+      for (const p of state.plants) {
+        if (p.row !== e.row) continue;
+        if (p.x >= e.x || e.x - p.x > L.cell * 3) continue;
+        if (!best || p.x > best.x) best = p;
+      }
+      return best;
+    }
+
+    function updateEnemies(dt) {
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        e.t += dt;
+        e.hurtT = Math.max(0, (e.hurtT || 0) - dt);
+        e.summonT = Math.max(0, (e.summonT || 0) - dt);
+        e.hitFlash = Math.max(0, (e.hitFlash || 0) - dt);
+        e.knockT = Math.max(0, (e.knockT || 0) - dt);
+        // 奔跑团子：绕开有果冻墙的行，每 1.5 秒重选目标行
+        if (e.type === 'runner') {
+          e.retargetT = (e.retargetT === undefined ? 0 : e.retargetT) - dt;
+          if (e.retargetT <= 0) {
+            e.retargetT = CONFIG.RUNNER_RETARGET_EVERY;
+            if (rowHasWall(e.row)) {
+              const freeRows = [];
+              for (let rr = 0; rr < CONFIG.ROWS; rr++) if (!rowHasWall(rr)) freeRows.push(rr);
+              if (freeRows.length) {
+                e.row = freeRows[Math.floor(Math.random() * freeRows.length)];
+                e.y = rowY(e.row);
+              }
+            }
+          }
+        }
+        // 飞行团子：每 5 秒俯冲啃咬一次（2 点伤害）
+        if (e.type === 'flyer') {
+          e.diveT = (e.diveT === undefined ? CONFIG.FLYER_DIVE.every : e.diveT) - dt;
+          if (e.diveT <= 0) {
+            e.diveT = CONFIG.FLYER_DIVE.every;
+            const target = flyerDiveTarget(e);
+            if (target) {
+              const def = shieldAt(target) || target;
+              def.hp -= CONFIG.FLYER_DIVE.dmg;
+              def.hurtT = Math.max(def.hurtT || 0, 0.15);
+              sfx.play('hit_bubble');
+              if (def.hp <= 0) {
+                removePlant(def);
+                splat(def.x, def.y, '#cfe8c8');
+              }
+            }
+          }
+        }
+        if (e.slowUntil && e.slowUntil <= state.gameTime) e.slowUntil = 0;
+        const slow = e.slowUntil ? CONFIG.PLANTS.frost.slow : 1;
+        // 催眠/冻结：不移动不进食
+        const sleeping = e.sleepUntil > state.gameTime;
+        const frozen = e.freezeUntil > state.gameTime;
+        let blocked = false;
+        if (!sleeping && !frozen && !e.cfg.flying) {
+          const target = findTarget(e);
+          if (target) {
+            blocked = true;
+            e.eating = true;
+            const def = shieldAt(target) || target;
+            // 大胃团子：啃食 3 点/秒；其余 1 点/秒
+            const bite = e.type === 'glutton' ? CONFIG.GLUTTON_BITE : CONFIG.ENEMY_PLANT_DMG;
+            if (e.type === 'glutton') sfx.play('chew');
+            def.hp -= bite * dt;
+            def.hurtT = Math.max(def.hurtT || 0, 0.15);
+            if (def.hp <= 0) {
+              removePlant(def);
+              splat(def.x, def.y, def.kind === 'shield' ? '#ffb066' : '#cfe8c8');
+            }
+            e.x = Math.min(e.x, target.x + L.cell * 0.34 + e.r);
+          } else {
+            e.eating = false;
+          }
+        }
+        if (!sleeping && !frozen && !blocked) {
+          // 速度加成组合：粘液/咆哮/恐慌/掩护阵型
+          let speedMult = (e.speedScale || 1) * slow;
+          if (e.slimeBuffUntil > state.gameTime) speedMult *= CONFIG.FORMATION.slimeSpeed;
+          if (e.type === 'boss' && e.rage) speedMult *= CONFIG.BOSS_RAGE_SPEED; // 狂暴：半血 +30%
+          if (e.panic) speedMult *= CONFIG.FORMATION.panicSpeed;
+          if (e.dazeUntil > state.gameTime && !(e.sleepUntil > state.gameTime)) {
+            speedMult *= (1 - CONFIG.FORMATION.dazeSlow);
+          }
+          if ((e.type === 'blob' || e.type === 'runner') &&
+              state.enemies.some(function (o) { return o.type === 'glutton' && o.row === e.row && o.eating; })) {
+            speedMult *= CONFIG.FORMATION.gluttonCoverSpeed;
+          }
+          if (e.type === 'splitter' &&
+              state.enemies.some(function (o) {
+                return o.type === 'helmet' && o.row === e.row && o.x > e.x && o.x - e.x < L.cell * 3;
+              })) {
+            speedMult *= CONFIG.FORMATION.tankInfantrySpeed;
+          }
+          // 移动速度护栏：单帧最多移动 0.6 格，防止异常大 dt 瞬移
+          const step = Math.min(e.cfg.speed * speedMult * L.cell * dt, L.cell * 0.6);
+          e.x -= step;
+        }
+        // 越界判定：严格小于草坪左边界才扣血（不使用 <=）
+        if (e.x < L.bx) {
+          console.log('[果冻防线] 怪物越界', e.type, 'x=', e.x.toFixed(1), '底线=', L.bx.toFixed(1));
+          if (e.type === 'boss') {
+            bossReachLeft(); // Boss 到达左侧底线：游戏失败
+          } else {
+            loseLife(e);
+            state.enemies.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    // 飞行团子俯冲目标：同排前方 1.5 格内最近植物
+    function flyerDiveTarget(e) {
+      let best = null;
+      for (const p of state.plants) {
+        if (p.row !== e.row) continue;
+        if (p.x >= e.x || e.x - p.x > L.cell * 1.5) continue;
+        if (!best || p.x > best.x) best = p;
+      }
+      return best;
+    }
+
+    function bossReachLeft() {
+      state.lives = 0;
+      sfx.play('fail');
+      state.phase = 'fail';
+      state.failT = 0.7;
+      state.failShown = false;
+      state.enemies = [];
+      state.projectiles = [];
+      state.spawnSchedule = [];
+      updateHud();
+    }
+
+    function updatePlants(dt) {
+      for (let i = state.plants.length - 1; i >= 0; i--) {
+        const p = state.plants[i];
+        const cfg = CONFIG.PLANTS[p.type];
+        p.hurtT = Math.max(0, p.hurtT - dt);
+        p.produceT = Math.max(0, p.produceT - dt);
+        p.fireT = Math.max(0, p.fireT - dt);
+        p.chargeT = Math.max(0, p.chargeT - dt);
+        p.hitT = Math.max(0, (p.hitT || 0) - dt);
+        if (p.kind === 'sun') {
+          p.sunT = (p.sunT === undefined ? cfg.interval : p.sunT) - dt;
+          if (p.sunT <= 0) {
+            spawnSun(p);
+            p.sunT = cfg.interval;
+            p.produceT = 0.6;
+          }
+        } else if (p.kind === 'shoot') {
+          p.attackT = (p.attackT === undefined ? cfg.interval : p.attackT) - dt;
+      // 只对行进方向（右侧）前方的敌人开火，避免向身后空射
+      const hasTarget = state.enemies.some(function (e) { return e.row === p.row && e.x > p.x; });
+      if (hasTarget && p.attackT <= 0) {
+            if (cfg.pierce) {
+              if (!p.charging) {
+                p.charging = true;
+                p.chargeT = 0.5;
+              } else if (p.chargeT <= 0) {
+                firePlant(p);
+                p.attackT = cfg.interval;
+                p.charging = false;
+              }
+            } else {
+              firePlant(p);
+              p.attackT = cfg.interval;
+            }
+          }
+        } else if (p.kind === 'bomb') {
+          p.fuseT = (p.fuseT || 0) + dt;
+          if (p.fuseT >= cfg.fuse) explode(p);
+        } else if (p.kind === 'chewer') {
+          p.eatT = (p.eatT || 0) + dt;
+          if (p.eatT >= CONFIG.TAFFY.eatTime) {
+            for (let j = state.taffy.length - 1; j >= 0; j--) {
+              if (state.taffy[j].row === p.row && state.taffy[j].col === p.col) state.taffy.splice(j, 1);
+            }
+            removePlant(p);
+            sfx.play('chew');
+          } else if (p.eatT >= 1 && !p.chewTick) {
+            p.chewTick = 1;
+            sfx.play('chew');
+          }
+        } else if (p.kind === 'dream') {
+          p.attackT = (p.attackT === undefined ? cfg.interval : p.attackT) - dt;
+          if (p.attackT <= 0 && findDreamTarget(p)) {
+            fireDream(p);
+            p.attackT = cfg.interval;
+          }
+        }
+      }
+    }
+
+    // 梦境果冻：同排前方最近敌人
+    function findDreamTarget(p) {
+      let best = null;
+      for (const e of state.enemies) {
+        if (e.row !== p.row || e.x <= p.x) continue;
+        if (!best || e.x < best.x) best = e;
+      }
+      return best;
+    }
+
+    function fireDream(p) {
+      const cfg = CONFIG.PLANTS[p.type];
+      state.projectiles.push({
+        type: 'dream',
+        dmg: 0,
+        sleep: cfg.sleepDur,
+        row: p.row,
+        x: p.x + L.cell * 0.42,
+        y: p.y,
+        r: L.cell * 0.12,
+        speed: 8 * L.cell,
+        pierce: false,
+        seed: Math.random() * 100
+      });
+      p.fireT = 0.25;
+    }
+
+    function firePlant(p) {
+      const cfg = CONFIG.PLANTS[p.type];
+      const count = cfg.count || 1;
+      for (let i = 0; i < count; i++) {
+        const off = count === 2 ? (i === 0 ? -L.cell * 0.14 : L.cell * 0.14) : 0;
+        state.projectiles.push({
+          type: p.type,
+          dmg: cfg.dmg || 1,
+          row: p.row,
+          // 子弹从植物右侧发出，向右飞行（敌人从右侧来）
+          x: p.x + L.cell * 0.42,
+          y: p.y + off,
+          r: L.cell * 0.11,
+          speed: (cfg.pierce ? 7 : 9) * L.cell,
+          pierce: !!cfg.pierce,
+          slow: cfg.slow || 0,
+          slowDur: cfg.slowDur || 0,
+          seed: Math.random() * 100
+        });
+      }
+      p.fireT = 0.25;
+      if (p.type === 'frost') sfx.play('shoot_frost');
+      else if (p.type === 'twin') sfx.play('shoot_twin');
+      else if (p.type === 'cannon') sfx.play('cannon');
+      else sfx.play('shoot_bubble');
+    }
+
+    function updateProjectiles(dt) {
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const pr = state.projectiles[i];
+        pr.x += pr.speed * dt; // 向右飞行（X 递增）
+        if (pr.vy) pr.y += pr.vy * dt;
+        // 飞出草坪右侧边界后移除
+        if (pr.x > L.bx + L.bw + L.cell * 0.6) {
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+        const hits = state.enemies.filter(function (e) {
+          return e.row === pr.row &&
+            Math.abs(e.x - pr.x) < e.r + pr.r + L.cell * 0.05 &&
+            Math.abs(e.y - pr.y) < L.cell * 0.42;
+        });
+        if (!hits.length) continue;
+        // 梦境催眠泡泡：命中不造成伤害，使敌人入睡
+        if (pr.type === 'dream') {
+          const e = hits[0];
+          if (e.type === 'boss') { state.projectiles.splice(i, 1); continue; } // Boss 免疫催眠
+          e.sleepUntil = state.gameTime + (pr.sleep || 3);
+          e.dazeUntil = state.gameTime + (pr.sleep || 3) + CONFIG.DREAM_CTRL.dazeDur;
+          sfx.play('dream');
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+        if (pr.pierce) {
+          // 加农炮穿透命中：重震动
+          for (const e of hits) damageEnemy(e, pr.dmg, false, true, 'explosive');
+          sfx.play('hit_cannon');
+        } else {
+          // 团子堆：非穿透弹优先打最前排（x 最小），后排被保护
+          const e = hits.slice().sort(function (a, b) { return a.x - b.x; })[0];
+          damageEnemy(e, pr.dmg, false, false, 'bubble');
+          sfx.play(pr.type === 'frost' ? 'hit_frost' : 'hit_bubble');
+          // 伤害数字 + 冰冻结霜
+          textParticle(String(Math.round(pr.dmg * 10) / 10), e.x, e.y - L.cell * 0.5, '#e74c3c');
+          if (pr.type === 'frost') sparks(e.x, e.y, 3, '#d8f0ff');
+          if (pr.slow) {
+            e.slowUntil = state.gameTime + pr.slowDur;
+            // 冰冻叠层：3 层冻结定身（Boss 不叠层）
+            if (pr.type === 'frost' && e.type !== 'boss') {
+              e.frostStacks = (e.frostStacks || 0) + 1;
+              if (e.frostStacks >= CONFIG.FROST.freezeStacks) {
+                e.frostStacks = 0;
+                e.freezeUntil = state.gameTime + CONFIG.FROST.freezeDur;
+              }
+            }
+          }
+          state.projectiles.splice(i, 1);
+        }
+      }
+    }
+
+    function damageEnemy(e, dmg, isDt, heavy, source) {
+      // 石头团子：只受爆炸伤害；幽灵团子：未催眠实体化期间免疫
+      if (e.cfg.stone && source !== 'explosive') return;
+      if (e.cfg.ghost && !(e.sleepUntil > state.gameTime)) return;
+      // 头盔团子：头盔存活期间爆炸免疫，泡泡类命中才碎盔不掉血
+      if (e.helmetAlive) {
+        if (source === 'explosive') return; // 爆炸/加农炮完全无效
+        e.helmetAlive = false;
+        e.hurtT = 0.2;
+        sfx.play('helmet_break');
+        return;
+      }
+      e.hp -= dmg;
+      // 命中反馈：闪白 + 后仰位移（子弹/爆炸/加农炮；地刺持续伤害除外）
+      if (!isDt) {
+        e.hitFlash = 0.1;
+        e.knockT = 0.1;
+        if (e.type !== 'boss') e.x += L.cell * 0.06;
+        addShake(heavy ? 2 : 1, heavy ? 0.1 : 0.05);
+      }
+      e.hurtT = 0.2;
+      if (e.type === 'boss') {
+        state.bossHp = Math.max(0, e.hp);
+        e.dmgTaken = (e.dmgTaken || 0) + dmg;
+        updateBossBar();
+        // 狂暴：半血以下移速 +30%、身体变红
+        if (e.hp <= e.maxHp * CONFIG.BOSS_RAGE_HP) e.rage = true;
+        // 召唤：每受 5 伤召唤 1 只贪吃小团子（上限 6）
+        while (e.dmgTaken >= CONFIG.BOSS_SUMMON_EVERY) {
+          e.dmgTaken -= CONFIG.BOSS_SUMMON_EVERY;
+          const blobs = state.enemies.filter(function (x) { return x.type === 'blob'; }).length;
+          if (blobs < CONFIG.BOSS_SUMMON_CAP) {
+            spawnEnemy('blob', Math.floor(Math.random() * CONFIG.ROWS));
+            e.summonT = 0.7;
+            ring(e.x + L.cell, rowY(2));
+            sfx.play('summon');
+          }
+        }
+      }
+      if (e.hp <= 0) killEnemy(e);
+    }
+
+    function killEnemy(e) {
+      const col = e.type === 'boss' ? '#6b4d94' : '#b9aed0';
+      sfx.play('death');
+      splat(e.x, e.y, col);
+      // 死亡：身体膨胀-缩小粒子 + 果冻碎裂线条
+      state.particles.push({ type: 'death', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.35, max: 0.35, size: e.r, color: col });
+      sparks(e.x, e.y, 5, col);
+      // Boss 死亡：巨大身体炸裂，碎块飞溅全屏
+      if (e.type === 'boss') {
+        state.particles.push({ type: 'death', x: e.x + L.cell * 1.5, y: e.y, vx: 0, vy: 0, life: 0.6, max: 0.6, size: L.cell * 1.4, color: col });
+        sparks(e.x + L.cell * 1.5, e.y, 26, col);
+        sparks(e.x + L.cell * 1.5, e.y, 14, '#ffd76a');
+      }
+      // 分身团子：死亡分裂 2 只贪吃小团子
+      if (e.type === 'splitter') {
+        const b1 = spawnEnemy('blob', e.row);
+        b1.x = e.x - L.cell * 0.3;
+        const b2 = spawnEnemy('blob', e.row);
+        b2.x = e.x + L.cell * 0.3;
+        // 粘液：持续 3 秒，经过的敌人移速 +20%
+        state.slimes.push({ row: e.row, x: e.x, y: e.y, life: CONFIG.SLIME.life });
+      }
+      // 飞行团子：击落后携带的小团子落地变成贪吃小团子（随机行）
+      if (e.type === 'flyer' && e.carryMini) {
+        const mini = spawnEnemy('blob', Math.floor(Math.random() * CONFIG.ROWS));
+        mini.x = e.x;
+      }
+      const idx = state.enemies.indexOf(e);
+      if (idx >= 0) state.enemies.splice(idx, 1);
+      if (e.type === 'boss') {
+        // Boss 死亡：场上剩余小团子全部恐慌减速 30%
+        for (const o of state.enemies) {
+          o.panic = true;
+        }
+        sfx.play('panic');
+        GC.playWin();
+        startVictory(e);
+      }
+    }
+
+    function explode(p) {
+      const cx = p.x, cy = p.y;
+      ring(cx, cy);
+      sparks(cx, cy, 14, '#ffb066');
+      for (const e of state.enemies) {
+        const hit = Math.abs(e.row - p.row) <= 1 &&
+          Math.abs(e.x - cx) <= L.cell * 1.55 &&
+          Math.abs(e.y - cy) <= L.cell * 1.45;
+        if (hit) {
+          damageEnemy(e, CONFIG.PLANTS.bomb.dmg, false, true, 'explosive');
+        }
+      }
+      sfx.play('bomb');
+      // 爆炸重震动
+      addShake(2, 0.1);
+      removePlant(p);
+      GC.playClick();
+    }
+
+    /* ================= 糖豆产出 ================= */
+    function spawnSun(p) {
+      const tgt = beanTarget();
+      state.suns.push({
+        x: p.x,
+        y: p.y - L.cell * 0.35,
+        tx: tgt.x,
+        ty: tgt.y,
+        t: 0,
+        dur: 0.9,
+        seed: Math.random() * 100
+      });
+    }
+
+    function updateSuns(dt) {
+      for (let i = state.suns.length - 1; i >= 0; i--) {
+        const s = state.suns[i];
+        s.t += dt;
+        if (s.t >= s.dur) {
+          state.beans += CONFIG.SUN_AMOUNT;
+          textParticle('+' + CONFIG.SUN_AMOUNT, s.tx, s.ty - 8);
+          updateHud();
+          state.suns.splice(i, 1);
+        }
+      }
+    }
+
+    /* ================= 关卡 / 波次流程 ================= */
+    function checkWaveClear() {
+      if (state.phase !== 'fighting') return;
+      const pace = (CONFIG.PACING[state.level] || [])[state.waveIdx];
+      if (pace && pace.bossWave) return; // Boss 波由 Boss 死亡结束
+      if (state.spawnSchedule.length || state.enemies.length) return;
+      const waves = CONFIG.LEVELS[state.level].waves;
+      if (state.waveIdx >= waves.length - 1) {
+        levelComplete();
+      } else {
+        state.waveIdx++;
+        state.phase = 'prep';
+        state.prepT = CONFIG.WAVE_PREP_S;
+      }
+    }
+
+    function levelComplete() {
+      state.phase = 'levelClear';
+      grantRewards(state.level + 1);
+      sfx.play('levelClear');
+      if (state.level < 2) {
+        showBubble(CONFIG.DIALOGUES.clear[state.level], function () {
+          // 第1关通关后追加陨石预警提示；第2关通关直接进入陨石阶段
+          if (state.level === 0) {
+            showBubble(CONFIG.DIALOGUES.meteor, function () { startMeteorStorm(6); });
+          } else {
+            startMeteorStorm(8);
+          }
+        });
+      } else {
+        state.phase = 'victory';
+        showBubble(CONFIG.DIALOGUES.bossWin, showVictoryPanel);
+      }
+    }
+
+    // 糖果陨石：n 颗依次落下（间隔 1 秒），50% 砸植物 / 50% 生成太妃糖块
+    function startMeteorStorm(n) {
+      state.phase = 'meteor';
+      state.meteors = [];
+      const count = n || CONFIG.METEOR.count[0];
+      const allCells = [];
+      for (let r = 0; r < CONFIG.ROWS; r++) {
+        for (let c = 0; c < CONFIG.COLS; c++) allCells.push({ r: r, c: c });
+      }
+      const occupied = allCells.filter(function (cl) {
+        return state.plants.some(function (p) { return p.row === cl.r && p.col === cl.c; });
+      });
+      const empty = allCells.filter(function (cl) {
+        return !state.plants.some(function (p) { return p.row === cl.r && p.col === cl.c; }) &&
+               !state.taffy.some(function (t) { return t.row === cl.r && t.col === cl.c; });
+      });
+      const used = [];
+      function pickCell() {
+        const wantPlant = Math.random() < 0.5;
+        let pool = wantPlant ? occupied : empty;
+        if (!pool.length) pool = wantPlant ? empty : occupied;
+        if (!pool.length) pool = allCells;
+        pool = pool.filter(function (cl) {
+          return !used.some(function (u) { return u.r === cl.r && u.c === cl.c; });
+        });
+        if (!pool.length) pool = allCells.filter(function (cl) {
+          return !used.some(function (u) { return u.r === cl.r && u.c === cl.c; });
+        });
+        const cell = pool[Math.floor(Math.random() * pool.length)];
+        used.push(cell);
+        return cell;
+      }
+      for (let i = 0; i < count; i++) {
+        const cell = pickCell();
+        state.meteors.push({
+          cell: cell,
+          x: L.bx + (cell.c + 0.5) * L.cell,
+          y: L.by + (cell.r + 0.5) * L.cell,
+          delay: i * 1.0, // 每颗间隔 1 秒
+          warn: CONFIG.METEOR.warn,
+          fall: CONFIG.METEOR.fall,
+          t: 0,
+          done: false,
+          seed: Math.random() * 100
+        });
+      }
+    }
+
+    function updateMeteors(dt) {
+      if (!state.meteors.length) return;
+      let allDone = true;
+      for (const mt of state.meteors) {
+        if (mt.done) continue;
+        mt.t += dt;
+        const local = mt.t - mt.delay;
+        if (local < mt.warn + mt.fall) { allDone = false; continue; }
+        mt.done = true;
+        meteorImpact(mt);
+      }
+      // 过渡陨石结束后才推进关卡；波中随机陨石仅做命中判定
+      if (allDone && state.phase === 'meteor') finishMeteorStorm();
+    }
+
+    function meteorImpact(mt) {
+      const cell = mt.cell;
+      const cellPlants = state.plants.filter(function (p) { return p.row === cell.r && p.col === cell.c; });
+      sfx.play('meteor');
+      addShake(2, 0.1);
+      sparks(mt.x, mt.y, 10, '#ffb066');
+      if (cellPlants.length) {
+        for (const p of cellPlants.slice()) {
+          removePlant(p);
+          splat(p.x, p.y, '#d8d2c8');
+        }
+        return;
+      }
+      if (state.taffy.some(function (t) { return t.row === cell.r && t.col === cell.c; })) return;
+      state.taffy.push({ row: cell.r, col: cell.c, x: mt.x, y: mt.y, chewing: false });
+      if (!state.taffyHintShown) {
+        state.taffyHintShown = true;
+        state.pendingTaffyHint = true;
+      }
+    }
+
+    function finishMeteorStorm() {
+      state.meteors = [];
+      if (state.pendingTaffyHint) {
+        state.pendingTaffyHint = false;
+        showBubble(CONFIG.DIALOGUES.taffyHint, function () {
+          startLevel(state.level + 1, { keep: true });
+        });
+      } else {
+        startLevel(state.level + 1, { keep: true });
+      }
+    }
+
+    function startLevel(n, opts) {
+      opts = opts || {};
+      state.level = n;
+      state.waveIdx = 0;
+      if (!opts.keep) {
+        state.beans = CONFIG.INIT_BEANS;
+        state.lives = CONFIG.INIT_LIVES;
+        state.plants = [];
+        state.taffy = [];
+        state.cd = {};
+        state.taffyHintShown = false;
+        state.tipsShown = {};
+        state.bossIntroShown = false;
+      }
+      if (opts.restoreLives) state.lives = CONFIG.INIT_LIVES;
+      state.enemies = [];
+      state.projectiles = [];
+      state.suns = [];
+      state.particles = [];
+      state.spawnSchedule = [];
+      state.spawnT = 0;
+      state.selected = null;
+      state.shovelSelected = false;
+      state.hover = null;
+      state.pointer = null;
+      canvas.style.cursor = 'crosshair';
+      state.protectT = 0;
+      state.protectArmed = false;
+      state.meteors = [];
+      state.slimes = [];
+      state.fog = { rows: [], until: 0, next: 0 };
+      state.inflationRate = 0;
+      state.inflationT = n === 2 ? CONFIG.INFLATION.every : 0;
+      state.pendingTaffyHint = false;
+      state.bossAlive = false;
+      state.rewarded = false;
+      state.victoryBubbleShown = false;
+      state.failShown = false;
+      state.failT = 0;
+      state.frag = null;
+      state.dialog = null;
+      state.phase = 'intro';
+      hideBossBar();
+      hidePanels();
+      updateHud();
+      renderCards();
+      if (opts.skipIntro) {
+        state.phase = 'prep';
+        state.prepT = CONFIG.WAVE_PREP_S;
+      } else {
+        showBubble(CONFIG.DIALOGUES.intro[n], function () {
+          state.phase = 'prep';
+          state.prepT = CONFIG.WAVE_PREP_S;
+        });
+      }
+    }
+
+    function startVictory(boss) {
+      if (state.rewarded) return;
+      state.rewarded = true;
+      grantRewards(3);
+      sfx.play('levelClear');
+      state.projectiles = [];
+      state.spawnSchedule = [];
+      state.phase = 'victory';
+      state.frag = {
+        x0: boss.x,
+        y0: boss.y,
+        x1: L.W / 2,
+        y1: Math.min(L.H * 0.35, L.by + L.cell * 1.5),
+        t: 0,
+        dur: 1.5
+      };
+      hideBossBar();
+    }
+
+    function loseLife(e) {
+      if (state.phase !== 'fighting') return; // 非战斗期不扣血，防止开局误判负
+      sfx.play('eat');
+      state.lives--;
+      state.flashT = 0.55;
+      splat(e.x, e.y, '#b9aed0');
+      GC.playClick();
+      updateHud();
+      if (state.lives <= 0) {
+        sfx.play('fail');
+        state.phase = 'fail';
+        state.failT = 0.7;
+        state.failShown = false;
+        state.enemies = [];
+        state.projectiles = [];
+        state.spawnSchedule = [];
+      }
+    }
+
+    function grantRewards(levelNum) {
+      const list = CONFIG.REWARDS[levelNum] || [];
+      const parts = [];
+      for (const item of list) {
+        const key = item[0], val = item[1];
+        let n = val;
+        if (key === 'marshmallow_powder' && val === 'chance') {
+          n = Math.random() < CONFIG.MARSHMALLOW_CHANCE ? CONFIG.MARSHMALLOW_AMOUNT : 0;
+        }
+        if (n > 0) {
+          GC.updateFarmData(key, n);
+          parts.push(CONFIG.REWARD_NAMES[key] + '+' + n);
+        }
+      }
+      if (parts.length) GC.toast('已存入仓库：' + parts.join('、'), 'good');
+    }
+
+    /* ================= 更新主循环 ================= */
+    function update(dt) {
+      state.gameTime += dt;
+      state.flashT = Math.max(0, state.flashT - dt);
+      if (state.shake.t > 0) state.shake.t = Math.max(0, state.shake.t - dt);
+      // 浓雾：随机遮挡 1-2 行
+      if (state.fog.next > 0) {
+        state.fog.next -= dt;
+        if (state.fog.next <= 0) {
+          const n = CONFIG.FOG.minRows + Math.floor(Math.random() *
+            (CONFIG.FOG.maxRows - CONFIG.FOG.minRows + 1));
+          const rows = [];
+          while (rows.length < n) {
+            const rr = Math.floor(Math.random() * CONFIG.ROWS);
+            if (rows.indexOf(rr) === -1) rows.push(rr);
+          }
+          state.fog.rows = rows;
+          state.fog.until = CONFIG.FOG.dur;
+          const meta = (CONFIG.META[state.level] || [])[state.waveIdx] || {};
+          state.fog.next = meta.fogEvery ||
+            (CONFIG.FOG.minEvery + Math.random() * (CONFIG.FOG.maxEvery - CONFIG.FOG.minEvery));
+        }
+      }
+      if (state.fog.until > 0) {
+        state.fog.until -= dt;
+        if (state.fog.until <= 0) state.fog.rows = [];
+      }
+      // 第3关糖豆通胀
+      if (state.level === 2) {
+        state.inflationT -= dt;
+        if (state.inflationT <= 0) {
+          state.inflationT = CONFIG.INFLATION.every;
+          state.inflationRate += CONFIG.INFLATION.rate;
+          updateHud();
+          renderCards();
+        }
+      }
+      for (const k in state.cd) {
+        if (state.cd[k] > 0) state.cd[k] = Math.max(0, state.cd[k] - dt * 1000);
+      }
+      if (state.phase === 'prep') {
+        state.prepT -= dt;
+        if (state.prepT <= 0) startWave(state.waveIdx);
+      }
+      updatePlants(dt);
+      updateEnemies(dt);
+      updateSlimes(dt);
+      updateProjectiles(dt);
+      updateSuns(dt);
+      updateSpawn(dt);
+      checkWaveClear();
+    }
+
+    function updateFrag(dt) {
+      const f = state.frag;
+      if (!f) return;
+      f.t += dt;
+      if (Math.random() < 0.45) {
+        const k = Math.min(1, f.t / f.dur);
+        const x = f.x0 + (f.x1 - f.x0) * ease(k);
+        const y = f.y0 + (f.y1 - f.y0) * ease(k);
+        state.particles.push({
+          type: 'spark', x: x, y: y,
+          vx: (Math.random() - 0.5) * 90,
+          vy: (Math.random() - 0.5) * 90,
+          life: 0.5, max: 0.5, size: 0, color: '#6fae4f'
+        });
+      }
+      if (f.t >= f.dur) {
+        state.frag = null;
+        if (!state.victoryBubbleShown) {
+          state.victoryBubbleShown = true;
+          showBubble(CONFIG.DIALOGUES.bossWin, showVictoryPanel);
+        }
+      }
+    }
+
+    let last = 0;
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      last = now;
+      state.time += dt;
+      if (state.dialog) {
+        updateDialog(dt);
+      } else if (!isPaused()) {
+        update(dt);
+      }
+        if (state.phase === 'fail' && !state.failShown) {
+          state.failT -= dt;
+          if (state.failT <= 0) {
+            state.failShown = true;
+            showBubble(CONFIG.DIALOGUES.fail, showFailPanel);
+          }
+        }
+        if (state.phase === 'meteor') updateMeteors(dt);
+        if (state.frag) updateFrag(dt);
+      updateParticles(dt);
+      render();
+      renderCards();
+    }
+
+    /* ================= HUD / 卡牌 ================= */
+    function heartSvg(on) {
+      const fill = on ? '#ff8fab' : '#fff';
+      return '<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px">' +
+        '<path d="M12 21s-8-4.6-8-10.6A4.6 4.6 0 0 1 12 6.2a4.6 4.6 0 0 1 8 4.2C20 16.4 12 21 12 21z" ' +
+        'fill="' + fill + '" stroke="#1a1a1a" stroke-width="1.5"/></svg>';
+    }
+
+    function updateHud() {
+      const lv = CONFIG.LEVELS[state.level];
+      hudEls.level.textContent = '第' + (state.level + 1) + '关「' + lv.name + '」';
+      hudEls.bean.textContent = state.beans;
+      hudEls.wave.textContent = '第' + (state.waveIdx + 1) + '波/' + lv.waves.length + '波';
+      const infEl = $('#inflationEl');
+      if (state.level === 2) {
+        infEl.hidden = false;
+        infEl.textContent = '通胀 ' + Math.round(state.inflationRate * 100) + '%';
+      } else {
+        infEl.hidden = true;
+      }
+      hudEls.hearts.innerHTML = '';
+      for (let i = 0; i < CONFIG.INIT_LIVES; i++) {
+        hudEls.hearts.insertAdjacentHTML('beforeend', heartSvg(i < state.lives));
+      }
+    }
+
+    function drawBeanIcon() {
+      const bc = $('#beanIcon');
+      const b2 = bc.getContext('2d');
+      b2.beginPath();
+      b2.arc(13, 14, 8, 0, Math.PI * 2);
+      b2.fillStyle = '#ffd76a';
+      b2.fill();
+      b2.strokeStyle = '#1a1a1a';
+      b2.lineWidth = 1.5;
+      b2.stroke();
+      b2.beginPath();
+      b2.moveTo(20, 7);
+      b2.lineTo(25, 3);
+      b2.moveTo(4, 6);
+      b2.lineTo(-1, 2);
+      b2.strokeStyle = '#1a1a1a';
+      b2.lineWidth = 1.4;
+      b2.stroke();
+    }
+
+    // 手绘铲子小图标（顶部信息栏按钮用）
+    function drawShovelIcon(c2, size) {
+      size = size || 20;
+      c2.clearRect(0, 0, size, size);
+      c2.strokeStyle = '#1a1a1a';
+      c2.lineWidth = Math.max(1.5, size / 12);
+      c2.lineCap = 'round';
+      c2.beginPath();
+      c2.moveTo(size * 0.5, size * 0.12);
+      c2.lineTo(size * 0.5, size * 0.5);
+      c2.stroke();
+      c2.beginPath();
+      c2.moveTo(size * 0.22, size * 0.5);
+      c2.lineTo(size * 0.78, size * 0.5);
+      c2.lineTo(size * 0.7, size * 0.86);
+      c2.lineTo(size * 0.3, size * 0.86);
+      c2.closePath();
+      c2.fillStyle = '#d8d2c8';
+      c2.fill();
+      c2.stroke();
+    }
+
+    function buildCards() {
+      cardBar.innerHTML = '';
+      cards = [];
+      CONFIG.CARD_ORDER.forEach(function (id) {
+        const cfg = CONFIG.PLANTS[id];
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.innerHTML = '<canvas width="44" height="44"></canvas>' +
+          '<div class="name">' + cfg.name + '</div>' +
+          '<div class="cost">' + cfg.cost + '糖豆</div>' +
+          '<div class="cd" hidden></div>';
+        cardBar.appendChild(el);
+        const cv = el.querySelector('canvas');
+        const c2 = cv.getContext('2d');
+        const savedCtx = ctx;
+        ctx = c2;
+        c2.clearRect(0, 0, 44, 44);
+        drawPlant({
+          type: id, kind: cfg.kind, row: 0, col: 0, x: 22, y: 26,
+          hp: 5, seed: 3, hurtT: 0, produceT: 0, fireT: 0, fuseT: 0.2, chargeT: 0, hitT: 0
+        }, 3, 13);
+        ctx = savedCtx;
+        const card = { id: id, el: el, cdEl: el.querySelector('.cd'), costEl: el.querySelector('.cost') };
+        el.addEventListener('click', function () { onCardClick(id); });
+        el.addEventListener('mouseenter', function (ev) { showPlantTooltip(id, ev); });
+        el.addEventListener('mouseleave', hidePlantTooltip);
+        cards.push(card);
+      });
+    }
+
+    function onCardClick(id) {
+      if (!state.started) return;
+      if (state.dialog) return;
+      const cfg = CONFIG.PLANTS[id];
+      if (state.cd[id] > 0) { GC.toast('还在冷却中～', 'bad'); return; }
+      if (state.beans < inflatedCost(id)) { GC.toast('糖豆不够啦～', 'bad'); return; }
+      state.shovelSelected = false;
+      canvas.style.cursor = 'crosshair';
+      state.selected = (state.selected === id) ? null : id;
+      GC.playClick();
+      renderCards();
+    }
+
+    // 铲子选中：无冷却，可连续铲除；再点或右键取消
+    function onShovelClick() {
+      if (!state.started) return;
+      if (state.dialog) return;
+      state.shovelSelected = !state.shovelSelected;
+      if (state.shovelSelected) {
+        state.selected = null;
+        canvas.style.cursor = SHOVEL_CURSOR;
+      } else {
+        canvas.style.cursor = 'crosshair';
+      }
+      GC.playClick();
+      renderCards();
+    }
+
+    function renderCards() {
+      if (shovelBtn) shovelBtn.classList.toggle('selected', state.shovelSelected);
+      for (const card of cards) {
+        const cfg = CONFIG.PLANTS[card.id];
+        const cooling = state.cd[card.id] > 0;
+        const cost = inflatedCost(card.id);
+        const poor = state.beans < cost;
+        card.costEl.textContent = cost + '糖豆' + (state.inflationRate > 0 ? ' +' + Math.round(state.inflationRate * 100) + '%' : '');
+        card.el.classList.toggle('disabled', poor);
+        card.el.classList.toggle('cooling', cooling);
+        card.el.classList.toggle('selected', state.selected === card.id);
+        if (cooling) {
+          card.cdEl.hidden = false;
+          card.cdEl.textContent = Math.ceil(state.cd[card.id] / 1000);
+        } else {
+          card.cdEl.hidden = true;
+        }
+      }
+    }
+
+    // 卡牌悬浮提示：名称/造价/效果/冷却
+    function showPlantTooltip(id, ev) {
+      const cfg = CONFIG.PLANTS[id];
+      const tt = $('#plantTooltip');
+      tt.innerHTML = '<b>' + cfg.name + '</b><br>造价：' + inflatedCost(id) + '糖豆<br>' +
+        (CONFIG.TOOLTIPS[id] || '') + '<br>冷却：' +
+        ((cfg.cd || CONFIG.PLANT_COOLDOWN_MS) / 1000) + '秒';
+      tt.hidden = false;
+      tt.style.left = (ev.clientX + 14) + 'px';
+      tt.style.top = (ev.clientY - 8) + 'px';
+    }
+
+    function hidePlantTooltip() {
+      $('#plantTooltip').hidden = true;
+    }
+
+    // 已种植植物状态提示（HP / 护盾剩余）
+    function showPlantStateTooltip(base, sh, ev) {
+      let html = '';
+      if (base) {
+        const cfg = CONFIG.PLANTS[base.type];
+        html += '<b>' + cfg.name + '</b><br>HP：' + Math.max(0, Math.ceil(base.hp)) + '/' + base.maxHp;
+      }
+      if (sh) {
+        html += '<br>护盾：' + Math.max(0, Math.ceil(sh.hp)) + '/' + sh.maxHp;
+      }
+      if (!html) return;
+      const tt = $('#plantTooltip');
+      tt.innerHTML = html;
+      tt.hidden = false;
+      tt.style.left = (ev.clientX + 14) + 'px';
+      tt.style.top = (ev.clientY - 8) + 'px';
+    }
+
+    /* ================= Boss 血条 / 面板 ================= */
+    function showBossBar() { bossBar.hidden = false; updateBossBar(); }
+    function updateBossBar() {
+      bossFill.style.width = Math.max(0, state.bossHp / state.bossMaxHp * 100) + '%';
+    }
+    function hideBossBar() { bossBar.hidden = true; }
+    function showVictoryPanel() { victoryPanel.hidden = false; }
+    function showFailPanel() { failPanel.hidden = false; }
+    function hidePanels() { victoryPanel.hidden = true; failPanel.hidden = true; }
+
+    /* ================= 输入 ================= */
+    // 事件坐标 → canvas 本地坐标（CSS 像素，与布局 L 同一坐标空间）
+    function localPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    function inGranny(p) {
+      // 只以婆婆身体为交互区，不拦截草坪格子的点击
+      const cx = GR.x + GR.r * 0.5;
+      const cy = GR.y + GR.r * 1.05;
+      const dx = p.x - cx, dy = p.y - cy;
+      return dx * dx + dy * dy <= (GR.r * 1.15) * (GR.r * 1.15);
+    }
+
+    canvas.addEventListener('pointerdown', function (e) {
+      sfx.unlock(); // 首次交互解锁合成音效
+      if (!state.started) return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const p = localPos(e);
+      if (state.dialog) { dialogTap(); return; }
+      if (state.phase === 'victory' || state.phase === 'fail' || state.phase === 'levelClear') return;
+      // 铲子：点击已种格子铲除并返还糖豆，可连续使用
+      if (state.shovelSelected && e.pointerType !== 'touch') {
+        const cell = cellFromPos(p.x, p.y);
+        if (cell) digCell(cell);
+        return;
+      }
+      // 种植优先：选中卡牌时先尝试种植，婆婆不拦截草坪格子
+      if (state.selected && e.pointerType !== 'touch') {
+        const cell = cellFromPos(p.x, p.y);
+        logPlacement(e, p, cell);
+        if (cell) placePlant(cell);
+        else cancelSelect();
+        return;
+      }
+      // 未选中卡牌时，点婆婆身体可听提示
+      if (!state.selected && inGranny(p)) { showTips(); return; }
+    });
+
+    canvas.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      cancelSelect();
+    });
+
+    canvas.addEventListener('pointermove', function (e) {
+      const p = localPos(e);
+      state.pointer = p;
+      const hoverCell = cellFromPos(p.x, p.y);
+      state.hoverCell = hoverCell;
+      state.hover = (state.selected || state.shovelSelected) ? hoverCell : null;
+      // 已种植植物悬停提示（当前状态）
+      if (hoverCell) {
+        const cellPlants = state.plants.filter(function (pl) { return pl.row === hoverCell.r && pl.col === hoverCell.c; });
+        const sh = cellPlants.find(function (pl) { return pl.kind === 'shield'; });
+        const base = cellPlants.find(function (pl) { return pl.kind !== 'shield'; });
+        if (base || sh) showPlantStateTooltip(base, sh, e);
+        else hidePlantTooltip();
+      } else {
+        hidePlantTooltip();
+      }
+    });
+
+    canvas.addEventListener('pointerleave', function () {
+      state.pointer = null;
+      state.hover = null;
+      state.hoverCell = null;
+      hidePlantTooltip();
+    });
+
+    // 触屏：松手时种植在最后高亮的格子（无高亮时用松手坐标兜底）
+    canvas.addEventListener('pointerup', function (e) {
+      if (!state.started || e.pointerType !== 'touch') return;
+      if (state.dialog) return;
+      const p = localPos(e);
+      // 触屏铲除：松手时铲除最后高亮的格子
+      if (state.shovelSelected) {
+        const cell = state.hover || cellFromPos(p.x, p.y);
+        if (cell) digCell(cell);
+        return;
+      }
+      if (!state.selected) return;
+      const cell = state.hover || cellFromPos(p.x, p.y);
+      logPlacement(e, p, cell);
+      if (cell) placePlant(cell);
+      else cancelSelect();
+    });
+
+    canvas.addEventListener('pointercancel', function () {
+      cancelSelect();
+    });
+
+    document.addEventListener('touchstart', function (e) {
+      sfx.unlock();
+      if (e.touches.length >= 2) cancelSelect();
+    }, { passive: true });
+
+    document.addEventListener('keydown', function () {
+      sfx.unlock();
+    });
+
+    /* ================= 初始化 ================= */
+    function startGame() {
+      if (state.started) return;
+      state.started = true;
+      startPanel.hidden = true;
+      GC.playClick();
+      startLevel(0);
+      requestAnimationFrame(frame);
+    }
+
+    function init() {
+      GC.initPage({ back: true });
+      resize();
+      drawBeanIcon();
+      drawShovelIcon($('#shovelIcon').getContext('2d'), 20);
+      buildCards();
+      $('#shovelBtn').addEventListener('click', onShovelClick);
+      $('#startBtn').addEventListener('click', startGame);
+      $('#victoryBtn').addEventListener('click', function () {
+        GC.addFragment('seal_farm');
+        GC.goToPage('../../hall.html', false);
+      });
+      $('#retryBtn').addEventListener('click', function () {
+        failPanel.hidden = true;
+        // 重试：继承状态不变（保留糖豆/植物/糖块），恢复生命并直接进入准备
+        startLevel(state.level, { keep: true, restoreLives: true, skipIntro: true });
+      });
+      $('#failBackBtn').addEventListener('click', function () {
+        GC.goToPage('../../hall.html', false);
+      });
+      window.addEventListener('resize', resize);
+      // 开始前只渲染一帧静态画面，不启动主循环、不自动开波
+      render();
+      renderCards();
+    }
+
+    /* 调试钩子（冒烟测试用） */
+    window.__farm = {
+      state: state,
+      CONFIG: CONFIG,
+      sfx: sfx,
+      startGame: startGame,
+      startLevel: startLevel,
+      onCardClick: onCardClick,
+      onShovelClick: onShovelClick,
+      digCell: digCell,
+      startMeteorStorm: startMeteorStorm,
+      inflatedCost: inflatedCost,
+      buildSchedule: buildSchedule,
+      spawnEnemy: spawnEnemy,
+      damageEnemy: damageEnemy,
+      getLayout: function () { return L; },
+      placePlantAt: function (row, col, type) {
+        state.selected = type || 'sunflower';
+        placePlant({ r: row, c: col });
+      },
+      tick: function (dt) {
+        state.time += dt;
+        if (state.dialog) updateDialog(dt);
+        else if (!isPaused()) update(dt);
+      if (state.phase === 'fail' && !state.failShown) {
+        state.failT -= dt;
+        if (state.failT <= 0) {
+          state.failShown = true;
+          showBubble(CONFIG.DIALOGUES.fail, showFailPanel);
+        }
+      }
+      if (state.phase === 'meteor') updateMeteors(dt);
+      if (state.frag) updateFrag(dt);
+        updateParticles(dt);
+        render();
+        renderCards();
+      }
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+  </script>
+</body>
+</html>

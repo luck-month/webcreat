@@ -1,0 +1,751 @@
+/* ============================================================
+   style.css - 剧情动画叙事网站
+   全局样式 / 响应式 / 表情系统 / 漩涡螺旋动画 / 全部关键帧
+   修复点：
+   1. 新增漩涡螺旋SVG线条动画
+   2. 新增按钮防护样式（disabled状态）
+   3. 优化表情过渡平滑度
+   ============================================================ */
+
+/* ---------- CSS 变量 ---------- */
+:root {
+  --bg: #faf8f5;
+  --ink: #1a1a1a;
+  --blue: #4a90e2;
+  --pink: #ffb6c1;
+  --purple: #9b59b6;
+  --ease-smooth: 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-bounce: 0.6s cubic-bezier(0.34, 1.3, 0.7, 1);
+}
+
+/* ---------- 全局重置 ---------- */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.5rem;
+  overflow-x: hidden;
+  /* 极淡点阵纹理（透明度约7%，提升精致度） */
+  background-image: radial-gradient(rgba(26,26,26,0.07) 1px, transparent 1px);
+  background-size: 26px 26px;
+  line-height: 1.5;
+}
+
+/* ---------- 舞台容器 ---------- */
+.stage-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 1.6rem;
+  z-index: 1;
+}
+
+.main-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 4px 14px rgba(0,0,0,0.04));
+  position: relative;
+  z-index: 3;
+  /* 修复点：添加过渡，使吸入动画更流畅 */
+  transition: transform 0.3s ease, opacity 0.3s ease, filter 0.3s ease;
+}
+
+/* 史莱姆从下方滑入 */
+.character-entity.enter {
+  animation: gcCharEnter 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+@keyframes gcCharEnter {
+  0% { transform: translateY(70px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* 蓝色史莱姆身体轻晃 */
+.slime-body {
+  animation: gcBodyBreathe 2.8s ease-in-out infinite;
+  transform-origin: 125px 84px;
+}
+@keyframes gcBodyBreathe {
+  0%,100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.035); }
+}
+
+/* ---------- 漩涡径向渐变背景层 ---------- */
+.vortex-bg-layer {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  width: 0; height: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.vortex-bg-swirl {
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    rgba(0,0,0,0.95) 0%,
+    rgba(0,0,0,0.85) 20%,
+    rgba(0,0,0,0.6) 45%,
+    rgba(0,0,0,0.25) 70%,
+    transparent 100%);
+}
+
+.vortex-bg-layer.active {
+  opacity: 1;
+  transition: opacity 0.2s;
+}
+.vortex-bg-layer.active .vortex-bg-swirl {
+  animation: vortexBgGrow 2.2s cubic-bezier(0.25, 0, 0.35, 1) forwards;
+}
+
+/* ---------- 漩涡螺旋SVG线条 ---------- */
+.vortex-spiral-group {
+  /* 默认不可见，由JS控制激活 */
+}
+
+.vortex-spiral {
+  transform-origin: 130px 70px;
+  transition: opacity 0.3s ease;
+}
+
+/* 螺旋线条激活状态 */
+.vortex-spiral-group.active .vortex-spiral {
+  opacity: 1;
+}
+.vortex-spiral-group.active .spiral-outer {
+  animation: spiralRotateOuter 1.8s linear infinite,
+             spiralFadeIn 0.6s ease-out forwards;
+}
+.vortex-spiral-group.active .spiral-middle {
+  animation: spiralRotateMiddle 1.4s linear infinite reverse,
+             spiralFadeIn 0.6s 0.15s ease-out forwards;
+}
+.vortex-spiral-group.active .spiral-inner {
+  animation: spiralRotateInner 1s linear infinite,
+             spiralFadeIn 0.6s 0.3s ease-out forwards;
+}
+.vortex-spiral-group.active .vortex-core-dot {
+  opacity: 1;
+  animation: corePulse 0.8s ease-in-out infinite,
+             spiralFadeIn 0.6s 0.45s ease-out forwards;
+}
+
+/* ---------- 台词区 ---------- */
+.dialogue-area {
+  width: 100%;
+  max-width: 440px;
+  text-align: center;
+  margin-bottom: 1.4rem;
+  min-height: 3.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.dialogue-line {
+  font-size: 1.1rem;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  transition: opacity var(--ease-smooth), transform var(--ease-smooth);
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.dialogue-line.fade-out {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* ---------- 按钮区 ---------- */
+.button-area {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  z-index: 2;
+  min-height: 2.8rem;
+  align-items: flex-start;
+}
+
+.story-button {
+  background: #fff;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 0.75rem 2rem;
+  border-radius: 4px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(18px);
+  pointer-events: none;
+  transition: opacity 0.4s, transform 0.4s var(--ease-smooth), box-shadow 0.3s;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+}
+
+/* 修复点：按钮disabled状态完全不可交互 */
+.story-button:disabled {
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
+}
+
+.story-button.show {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  animation: btnFloat 2.6s ease-in-out infinite;
+  /* 修复按钮显示逻辑：显示/隐藏立即生效，避免过渡期间
+     出现“按钮不可见但已可点击”的窗口 */
+  transition: none;
+}
+
+/* 点击后的故障特效：抖动 + 颜色闪烁 */
+.story-button.fault {
+  animation: btnFault 0.9s steps(2) infinite;
+  pointer-events: none;
+}
+@keyframes btnFault {
+  0% { transform: translate(0, 0); background: #fff; color: var(--ink); }
+  25% { transform: translate(-3px, 2px) rotate(-1.5deg); background: var(--purple); color: #fff; }
+  50% { transform: translate(3px, -2px) rotate(1.5deg); background: #fff; color: var(--purple); }
+  75% { transform: translate(-2px, -1px); background: var(--pink); color: var(--ink); }
+  100% { transform: translate(2px, 1px); background: #fff; color: var(--ink); }
+}
+
+.story-button.glow {
+  animation: btnGlow 0.7s ease-in-out infinite;
+}
+
+.story-button:hover:not(:disabled) { 
+  background: var(--blue); 
+  color: #fff;
+  transform: translateY(-2px); 
+}
+
+.story-button:active:not(:disabled) { 
+  transform: scale(0.94); 
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 480px) {
+  body { padding: 1.5rem 1rem; }
+  .stage-wrapper { max-width: 280px; margin-bottom: 1.2rem; }
+  .dialogue-line { font-size: 0.98rem; }
+  .story-button { padding: 0.7rem 1.6rem; font-size: 0.88rem; }
+}
+
+/* 首页底部小提示 */
+.home-hint {
+  position: fixed;
+  bottom: 10px;
+  right: 14px;
+  font-size: 0.72rem;
+  color: #b3b3b3;
+  letter-spacing: 0.5px;
+  z-index: 1;
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .stage-wrapper { max-width: 340px; }
+  .dialogue-line { font-size: 1.2rem; }
+}
+
+/* ============================================================
+   表情系统 - 6种独立表情状态
+   修复点：全部重新设计，消除微笑残留
+   ============================================================ */
+
+.eyebrow, .eye, .mouth {
+  transition: all 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 1. 友好微笑 expression-smile */
+.expression-smile .eyebrow-left  { d: path("M109 40 Q115 36 121 40"); }
+.expression-smile .eyebrow-right { d: path("M129 40 Q135 36 141 40"); }
+.expression-smile .eye-left       { rx: 4.5; ry: 5.5; }
+.expression-smile .eye-right      { rx: 4.5; ry: 5.5; }
+.expression-smile .mouth          { d: path("M118 66 Q125 74 132 66"); }
+
+/* 2. 好奇张望 expression-curious */
+.expression-curious .eyebrow-left  { d: path("M109 37 Q115 31 121 37"); }
+.expression-curious .eyebrow-right { d: path("M129 37 Q135 31 141 37"); }
+.expression-curious .eye-left      { rx: 5.8; ry: 6.8; }
+.expression-curious .eye-right     { rx: 5.8; ry: 6.8; }
+.expression-curious .mouth         { d: path("M122 67 Q125 70 128 67"); }
+
+/* 3. 疑惑迷茫 expression-confused */
+.expression-confused .eyebrow-left  { d: path("M109 39 Q115 34 121 41"); }
+.expression-confused .eyebrow-right { d: path("M129 41 Q135 37 141 39"); }
+.expression-confused .eye-left      { rx: 3.8; ry: 4.5; }
+.expression-confused .eye-right     { rx: 3.8; ry: 4.5; }
+.expression-confused .mouth         { d: path("M121 69 Q125 67 129 69"); }
+
+/* 4. 惊喜开心 expression-surprised */
+.expression-surprised .eyebrow-left  { d: path("M109 35 Q115 28 121 35"); }
+.expression-surprised .eyebrow-right { d: path("M129 35 Q135 28 141 35"); }
+.expression-surprised .eye-left      { rx: 6.5; ry: 7.5; }
+.expression-surprised .eye-right     { rx: 6.5; ry: 7.5; }
+.expression-surprised .mouth         { d: path("M121 65 Q125 72 129 65"); }
+
+/* 5. 困惑无语 expression-worried */
+.expression-worried .eyebrow-left  { d: path("M109 43 Q115 39 121 41"); }
+.expression-worried .eyebrow-right { d: path("M129 41 Q135 39 141 43"); }
+.expression-worried .eye-left      { rx: 4; ry: 4; }
+.expression-worried .eye-right     { rx: 4; ry: 4; }
+.expression-worried .mouth         { d: path("M118 69 Q125 63 132 69"); }
+
+/* 6. 惊恐大喊 expression-terrified - 修复点：完全消除微笑感 */
+.expression-terrified .eyebrow-left  { d: path("M109 33 Q115 25 121 33"); }
+.expression-terrified .eyebrow-right { d: path("M129 33 Q135 25 141 33"); }
+.expression-terrified .eye-left      { rx: 7; ry: 8; }
+.expression-terrified .eye-right     { rx: 7; ry: 8; }
+.expression-terrified .mouth         { d: path("M117 62 Q125 82 133 62"); }
+
+/* ============================================================
+   动画关键帧
+   ============================================================ */
+
+/* 爱心入场 */
+@keyframes heartSlide {
+  0%   { transform: translateX(-55px); opacity: 0; }
+  70%  { transform: translateX(3px); opacity: 1; }
+  85%  { transform: translateX(-1px); }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+/* 爱心弹跳 */
+@keyframes heartHop {
+  0%,100% { transform: translateY(0); }
+  30%     { transform: translateY(-5px); }
+  55%     { transform: translateY(0); }
+  72%     { transform: translateY(-3px); }
+  88%     { transform: translateY(0); }
+}
+
+/* 爱心蹭脸 */
+@keyframes heartNudge {
+  0%,100% { transform: translate(0, 0); }
+  30%     { transform: translate(12px, -4px); }
+  70%     { transform: translate(10px, -2px); }
+}
+
+/* 小人淡入 */
+@keyframes fadeIn {
+  0% { opacity: 0; } 100% { opacity: 1; }
+}
+
+/* 身体微晃 */
+@keyframes bodyMicroSway {
+  0%,100% { transform: rotate(0deg) translateY(0); }
+  30%     { transform: rotate(0.6deg) translateY(-1px); }
+  70%     { transform: rotate(-0.5deg) translateY(1px); }
+}
+
+/* 歪头挥手 */
+@keyframes headTiltWave {
+  0%,100% { transform: rotate(0deg); }
+  25%     { transform: rotate(3.5deg); }
+  60%     { transform: rotate(-2.8deg); }
+  85%     { transform: rotate(1.5deg); }
+}
+
+/* 点头 */
+@keyframes headNod {
+  0%,100% { transform: rotate(0deg) translateY(0); }
+  40%     { transform: rotate(4deg) translateY(1px); }
+  80%     { transform: rotate(-2deg) translateY(-0.5px); }
+}
+
+/* 低头害羞 */
+@keyframes headShy {
+  0%     { transform: rotate(0deg) translateY(0); }
+  50%    { transform: rotate(6deg) translateY(3px); }
+  100%   { transform: rotate(0deg) translateY(0); }
+}
+
+/* 左右张望 */
+@keyframes headSearch {
+  0%,100% { transform: rotate(0deg); }
+  20%     { transform: rotate(7deg); }
+  45%     { transform: rotate(-6deg); }
+  70%     { transform: rotate(4deg); }
+  90%     { transform: rotate(-2deg); }
+}
+
+/* 身体左右晃动 */
+@keyframes bodyPace {
+  0%,100% { transform: translateX(0); }
+  25%     { transform: translateX(4px); }
+  55%     { transform: translateX(-4px); }
+  80%     { transform: translateX(2px); }
+}
+
+/* 手臂动作 */
+@keyframes armWave {
+  0%,100% { transform: rotate(0deg) translateY(0); }
+  35%     { transform: rotate(-22deg) translateY(-6px); }
+  70%     { transform: rotate(-10deg) translateY(-3px); }
+}
+
+@keyframes armShade {
+  0%,100% { transform: rotate(0deg) translateY(0); }
+  50%     { transform: rotate(-30deg) translateY(-10px); }
+}
+
+@keyframes armSearch {
+  0%,100% { transform: rotate(0deg) translateX(0); }
+  30%     { transform: rotate(-15deg) translateX(4px); }
+  65%     { transform: rotate(10deg) translateX(-4px); }
+}
+
+@keyframes armLift {
+  0%,100% { transform: rotate(0deg) translateY(0); }
+  50%     { transform: rotate(-35deg) translateY(-16px); }
+}
+
+@keyframes armPress {
+  0%,70%  { transform: rotate(-20deg) translateY(-10px); }
+  100%    { transform: rotate(-5deg) translateY(6px); }
+}
+
+@keyframes armHeadGrab {
+  0%,100% { transform: rotate(0deg) translateY(0); }
+  30%     { transform: rotate(-40deg) translateY(-12px); }
+  60%     { transform: rotate(-35deg) translateY(-14px); }
+}
+
+/* Hi 字母 */
+@keyframes letterPopH {
+  0%   { opacity: 0; transform: scale(0.2); }
+  68%  { opacity: 1; transform: scale(1.12); }
+  85%  { transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes letterPopI {
+  0%   { opacity: 0; transform: scale(0.1); }
+  72%  { opacity: 1; transform: scale(1.18); }
+  90%  { transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes hiBreathe {
+  0%,100% { transform: scale(1); }
+  50%     { transform: scale(1.025); }
+}
+
+/* 按钮 */
+@keyframes btnFloat {
+  0%,100% { transform: translateY(0); }
+  50%     { transform: translateY(-5px); }
+}
+
+@keyframes btnGlow {
+  0%,100% { box-shadow: 0 0 10px rgba(0,0,0,0.12), 0 0 25px rgba(0,0,0,0.05); }
+  50%     { box-shadow: 0 0 24px rgba(0,0,0,0.28), 0 0 50px rgba(0,0,0,0.12); }
+}
+
+/* --- 漩涡螺旋线条动画 --- */
+/* 修复点：多层螺旋独立旋转 + 渐现 */
+@keyframes spiralRotateOuter {
+  0%   { transform: rotate(0deg) scale(0.3); }
+  100% { transform: rotate(360deg) scale(1.8); }
+}
+
+@keyframes spiralRotateMiddle {
+  0%   { transform: rotate(0deg) scale(0.2); }
+  100% { transform: rotate(-540deg) scale(1.5); }
+}
+
+@keyframes spiralRotateInner {
+  0%   { transform: rotate(0deg) scale(0.1); }
+  100% { transform: rotate(720deg) scale(1.2); }
+}
+
+@keyframes spiralFadeIn {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes corePulse {
+  0%,100% { transform: scale(1); opacity: 0.8; }
+  50%     { transform: scale(1.8); opacity: 1; }
+}
+
+/* 漩涡径向背景 */
+@keyframes vortexBgGrow {
+  0%   { width: 10px; height: 10px; transform: translate(-50%,-50%) rotate(0deg) scale(0); opacity: 0.8; }
+  30%  { width: 80px; height: 80px; transform: translate(-50%,-50%) rotate(120deg) scale(0.3); opacity: 1; }
+  60%  { width: 250px; height: 250px; transform: translate(-50%,-50%) rotate(360deg) scale(0.7); opacity: 1; }
+  100% { width: 800px; height: 800px; transform: translate(-50%,-50%) rotate(720deg) scale(1); opacity: 1; }
+}
+
+/* 漩涡填满全屏 */
+@keyframes vortexFillScreen {
+  0%   { width: 800px; height: 800px; }
+  100% { width: 500vw; height: 500vw; }
+}
+
+/* --- 物体吸入动画 --- */
+/* 修复点：增强吸入扭曲效果 */
+@keyframes suckIn {
+  0%   { transform: scale(1) rotate(0deg) translate(0, 0); opacity: 1; filter: blur(0); }
+  30%  { transform: scale(0.75) rotate(12deg) translate(-8px, -8px); opacity: 0.85; filter: blur(1px); }
+  55%  { transform: scale(0.4) rotate(35deg) translate(-20px, -20px); opacity: 0.5; filter: blur(3px); }
+  75%  { transform: scale(0.15) rotate(70deg) translate(-40px, -40px); opacity: 0.2; filter: blur(6px); }
+  100% { transform: scale(0) rotate(120deg) translate(-60px, -60px); opacity: 0; filter: blur(10px); }
+}
+
+/* --- 默认动画绑定 --- */
+.heart-entity {
+  animation: heartSlide 0.75s ease-out forwards,
+             heartHop 2s 0.75s infinite ease-in-out;
+  transform-origin: center;
+}
+
+.character-entity {
+  animation: fadeIn 0.5s ease-out both;
+}
+
+.body-sway {
+  animation: bodyMicroSway 3.5s 0.6s infinite ease-in-out;
+  transform-origin: 125px 55px;
+}
+
+.letter-h {
+  animation: letterPopH 0.5s 0.6s both var(--ease-bounce);
+}
+.letter-i-body, .letter-i-dot {
+  animation: letterPopI 0.5s 0.9s both var(--ease-bounce);
+}
+.hi-entity {
+  animation: hiBreathe 3s 1.5s infinite ease-in-out;
+  transform-origin: 195px 52px;
+}
+
+.arm-left  { transform-origin: 99px 62px; }
+.arm-right { transform-origin: 151px 62px; }
+
+/* --- 动作类 --- */
+.head-rotate.wave    { animation: headTiltWave 1.2s ease-in-out both; }
+.head-rotate.nod     { animation: headNod 1.4s ease-in-out both; }
+.head-rotate.shy     { animation: headShy 1.3s ease-in-out both; }
+.head-rotate.search  { animation: headSearch 1.6s ease-in-out both; }
+
+.body-sway.pace      { animation: bodyPace 1.5s ease-in-out both; }
+
+.arm-left.wave,
+.arm-right.wave      { animation: armWave 1.2s ease-in-out both; }
+.arm-left.shade,
+.arm-right.shade     { animation: armShade 1.4s ease-in-out both; }
+.arm-left.search-arm,
+.arm-right.search-arm{ animation: armSearch 1.3s ease-in-out both; }
+.arm-left.lift,
+.arm-right.lift      { animation: armLift 1.2s ease-in-out both; }
+.arm-left.press,
+.arm-right.press     { animation: armPress 0.45s ease-in-out both; }
+.arm-left.grab,
+.arm-right.grab      { animation: armHeadGrab 0.8s ease-in-out both; }
+
+/* --- 漩涡吸入全局状态 --- */
+/* 修复点：对所有可见元素施加吸入动画 */
+.stage-wrapper.sucking .main-svg {
+  animation: suckIn 2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.stage-wrapper.sucking .dialogue-area {
+  animation: suckIn 2s 0.1s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.stage-wrapper.sucking .button-area {
+  animation: suckIn 2s 0.15s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* ============================================================
+   背景氛围层（最底层，不遮挡任何前景元素）
+   ============================================================ */
+
+/* ---------- 移动柔光光圈 ---------- */
+.bg-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.2;
+}
+.glow.g1 {
+  width: 55vmin;
+  height: 55vmin;
+  left: -8vmin;
+  top: -6vmin;
+  background: radial-gradient(circle, #cfe3f7 0%, rgba(207, 227, 247, 0) 65%);
+  animation: glowDrift1 26s ease-in-out infinite alternate;
+}
+.glow.g2 {
+  width: 48vmin;
+  height: 48vmin;
+  right: -6vmin;
+  bottom: -5vmin;
+  background: radial-gradient(circle, #ffd9e4 0%, rgba(255, 217, 228, 0) 65%);
+  animation: glowDrift2 22s ease-in-out infinite alternate;
+}
+.glow.g3 {
+  width: 42vmin;
+  height: 42vmin;
+  left: 32%;
+  top: 44%;
+  background: radial-gradient(circle, #fff1cf 0%, rgba(255, 241, 207, 0) 65%);
+  opacity: 0.15;
+  animation: glowDrift3 30s ease-in-out infinite alternate;
+}
+@keyframes glowDrift1 {
+  0%   { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(9vmin, 7vmin) scale(1.12); }
+}
+@keyframes glowDrift2 {
+  0%   { transform: translate(0, 0) scale(1.08); }
+  100% { transform: translate(-8vmin, -6vmin) scale(0.95); }
+}
+@keyframes glowDrift3 {
+  0%   { transform: translate(0, 0) scale(0.95); }
+  100% { transform: translate(6vmin, -8vmin) scale(1.1); }
+}
+
+/* ---------- 彩色纸屑（纯CSS，马卡龙色系，四周多中间少） ---------- */
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.confetti-layer span {
+  position: absolute;
+  top: -6vh;
+  opacity: 0.65;
+  animation: confettiFall linear infinite;
+}
+.confetti-layer .c-sq { border-radius: 1px; }
+.confetti-layer .c-cir { border-radius: 50%; }
+
+@keyframes confettiFall {
+  0%   { transform: translateY(-8vh)  translateX(0)      rotate(0deg); }
+  25%  { transform: translateY(22vh) translateX(2.5vmin) rotate(90deg); }
+  50%  { transform: translateY(52vh) translateX(-2vmin)  rotate(180deg); }
+  75%  { transform: translateY(80vh) translateX(2.2vmin) rotate(270deg); }
+  100% { transform: translateY(112vh) translateX(-1.6vmin) rotate(360deg); }
+}
+
+.confetti-layer span:nth-child(1)  { left: 2%;  width: 9px;  height: 9px;  background: #a8d8f0; animation-duration: 19s; animation-delay: 0s; }
+.confetti-layer span:nth-child(2)  { left: 5%;  width: 7px;  height: 7px;  background: #ffd3e0; animation-duration: 23s; animation-delay: 1.2s; }
+.confetti-layer span:nth-child(3)  { left: 8%;  width: 10px; height: 10px; background: #fff0c2; animation-duration: 17s; animation-delay: 2.6s; }
+.confetti-layer span:nth-child(4)  { left: 11%; width: 6px;  height: 6px;  background: #d9c8f2; animation-duration: 25s; animation-delay: 0.8s; }
+.confetti-layer span:nth-child(5)  { left: 14%; width: 8px;  height: 8px;  background: #ffd3e0; animation-duration: 21s; animation-delay: 3.4s; }
+.confetti-layer span:nth-child(6)  { left: 17%; width: 11px; height: 11px; background: #a8d8f0; animation-duration: 18s; animation-delay: 5s; }
+.confetti-layer span:nth-child(7)  { left: 20%; width: 6px;  height: 6px;  background: #fff0c2; animation-duration: 26s; animation-delay: 2s; }
+.confetti-layer span:nth-child(8)  { left: 23%; width: 9px;  height: 9px;  background: #d9c8f2; animation-duration: 20s; animation-delay: 6.4s; }
+.confetti-layer span:nth-child(9)  { left: 27%; width: 7px;  height: 7px;  background: #a8d8f0; animation-duration: 24s; animation-delay: 1.8s; }
+.confetti-layer span:nth-child(10) { left: 31%; width: 8px;  height: 8px;  background: #ffd3e0; animation-duration: 22s; animation-delay: 8.2s; }
+.confetti-layer span:nth-child(11) { left: 36%; width: 7px;  height: 7px;  background: #fff0c2; animation-duration: 27s; animation-delay: 4.6s; }
+.confetti-layer span:nth-child(12) { left: 42%; width: 6px;  height: 6px;  background: #d9c8f2; animation-duration: 29s; animation-delay: 10s; }
+.confetti-layer span:nth-child(13) { left: 58%; width: 6px;  height: 6px;  background: #ffd3e0; animation-duration: 28s; animation-delay: 3s; }
+.confetti-layer span:nth-child(14) { left: 64%; width: 7px;  height: 7px;  background: #a8d8f0; animation-duration: 26s; animation-delay: 7.5s; }
+.confetti-layer span:nth-child(15) { left: 69%; width: 8px;  height: 8px;  background: #fff0c2; animation-duration: 23s; animation-delay: 1s; }
+.confetti-layer span:nth-child(16) { left: 73%; width: 6px;  height: 6px;  background: #d9c8f2; animation-duration: 21s; animation-delay: 5.6s; }
+.confetti-layer span:nth-child(17) { left: 77%; width: 10px; height: 10px; background: #ffd3e0; animation-duration: 19s; animation-delay: 9.4s; }
+.confetti-layer span:nth-child(18) { left: 80%; width: 7px;  height: 7px;  background: #a8d8f0; animation-duration: 25s; animation-delay: 2.4s; }
+.confetti-layer span:nth-child(19) { left: 83%; width: 9px;  height: 9px;  background: #fff0c2; animation-duration: 18s; animation-delay: 6s; }
+.confetti-layer span:nth-child(20) { left: 86%; width: 6px;  height: 6px;  background: #d9c8f2; animation-duration: 22s; animation-delay: 0.4s; }
+.confetti-layer span:nth-child(21) { left: 89%; width: 8px;  height: 8px;  background: #ffd3e0; animation-duration: 20s; animation-delay: 4.2s; }
+.confetti-layer span:nth-child(22) { left: 92%; width: 11px; height: 11px; background: #a8d8f0; animation-duration: 24s; animation-delay: 8.8s; }
+.confetti-layer span:nth-child(23) { left: 95%; width: 7px;  height: 7px;  background: #fff0c2; animation-duration: 17s; animation-delay: 3.2s; }
+.confetti-layer span:nth-child(24) { left: 98%; width: 9px;  height: 9px;  background: #d9c8f2; animation-duration: 21s; animation-delay: 7s; }
+
+/* ============================================================
+   故障漩涡特效（点击按钮后：画面轻微抖动 + 螺旋闪烁）
+   ============================================================ */
+body.faulting {
+  animation: stageShake 0.18s linear infinite;
+}
+@keyframes stageShake {
+  0%   { transform: translate(0, 0); }
+  25%  { transform: translate(-2px, 1px); }
+  50%  { transform: translate(2px, -1px); }
+  75%  { transform: translate(-1px, -2px); }
+  100% { transform: translate(1px, 2px); }
+}
+
+.vortex-fx {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0;
+}
+.vortex-fx svg {
+  width: 0;
+  height: 0;
+}
+.vortex-fx.active {
+  opacity: 1;
+  animation: fxFlicker 0.26s steps(2) infinite;
+}
+.vortex-fx.active svg {
+  width: 70vmin;
+  height: 70vmin;
+}
+@keyframes fxFlicker {
+  0%   { opacity: 0.25; }
+  100% { opacity: 0.85; }
+}
+.fx-s1 {
+  transform-origin: 50% 50%;
+  animation: fxSpin1 2.6s linear infinite;
+}
+.fx-s2 {
+  transform-origin: 50% 50%;
+  animation: fxSpin2 2s linear infinite reverse;
+}
+@keyframes fxSpin1 {
+  0%   { transform: rotate(0deg) scale(0.8); }
+  100% { transform: rotate(360deg) scale(1.15); }
+}
+@keyframes fxSpin2 {
+  0%   { transform: rotate(0deg) scale(0.85); }
+  100% { transform: rotate(-360deg) scale(1.1); }
+}
+
+/* 减少动态效果偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .glow, .confetti-layer span { animation: none; }
+  .vortex-fx.active svg { animation: none; }
+  body.faulting { animation: none; }
+}

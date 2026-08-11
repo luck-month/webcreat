@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>奶油转盘</title>
+  <link rel="stylesheet" href="../../css/common.css">
+  <link rel="stylesheet" href="roulette.css">
+</head>
+<body>
+  <div class="game-stage" id="gameStage">
+    <!-- 规则说明按钮（右上角，常驻） -->
+    <button class="rules-btn" id="rulesBtn" type="button">规则</button>
+
+    <!-- ======== 顶部信息区：玩家 / 轮次与弹仓 / 奶油伯爵 ======== -->
+    <header class="hud" id="hud">
+      <!-- 左侧：玩家 -->
+      <div class="hud-side hud-player">
+        <div class="hud-avatar" id="playerAvatar"></div>
+        <div class="hud-info">
+          <div class="hud-name">你</div>
+          <div class="hud-pips" id="playerPips"></div>
+          <div class="hud-hp" id="playerHp">体力 5/5</div>
+          <div class="boost-badge" id="playerBoost" hidden>奶糖加持</div>
+        </div>
+      </div>
+
+      <!-- 中间：轮次 / 剩余子弹 / 回合 -->
+      <div class="hud-center">
+        <div class="round-chip">
+          第 <span id="roundNum">1</span><span class="round-max">/5</span> 轮
+          <span class="overtime-badge" id="overtimeBadge" hidden>加时赛</span>
+        </div>
+        <div class="shell-chips">
+          <span class="shell-chip live-chip">实弹 <b id="liveCount">?</b></span>
+          <span class="shell-chip blank-chip">空弹 <b id="blankCount">?</b></span>
+        </div>
+        <div class="chamber-dots" id="chamberDots"></div>
+        <div class="turn-info" id="turnInfo">等待开始…</div>
+      </div>
+
+      <!-- 右侧：奶油伯爵 -->
+      <div class="hud-side hud-earl">
+        <div class="hud-info hud-info-right">
+          <div class="hud-name">奶油伯爵</div>
+          <div class="hud-pips" id="earlPips"></div>
+          <div class="hud-hp" id="earlHp">体力 5/5</div>
+          <div class="boost-badge" id="earlBoost" hidden>奶糖加持</div>
+        </div>
+        <div class="hud-avatar" id="earlAvatar"></div>
+      </div>
+    </header>
+
+    <!-- ======== 舞台角色 ======== -->
+    <div class="fighter player" id="playerZone">
+      <svg class="fighter-svg" viewBox="0 0 120 120" fill="none">
+        <path d="M60 14 C38 14 27 31 27 48 C27 67 40 82 60 82 C80 82 93 67 93 48 C93 31 82 14 60 14 Z"
+              fill="#4a90e233" stroke="#4a90e2" stroke-width="3" stroke-linejoin="round" />
+        <ellipse cx="48" cy="46" rx="4.5" ry="6" fill="#1a1a1a" />
+        <ellipse cx="72" cy="46" rx="4.5" ry="6" fill="#1a1a1a" />
+        <path d="M50 63 Q60 71 70 63" stroke="#1a1a1a" stroke-width="2.6" stroke-linecap="round" fill="none" />
+      </svg>
+      <div class="fighter-name">你</div>
+      <div class="cream-spots" id="playerSpots"></div>
+    </div>
+
+    <div class="fighter earl" id="earlZone">
+      <svg class="fighter-svg" viewBox="0 0 120 130" fill="none">
+        <path d="M28 24 L38 6 L82 6 L92 24 Z" stroke="#1a1a1a" stroke-width="3" fill="#fff" />
+        <rect x="30" y="24" width="60" height="8" stroke="#1a1a1a" stroke-width="3" fill="#fff" />
+        <path d="M60 22 C38 22 27 40 27 58 C27 78 40 92 60 92 C80 92 93 78 93 58 C93 40 82 22 60 22 Z"
+              fill="#ffe9ef55" stroke="#e56b8a" stroke-width="3" stroke-linejoin="round" />
+        <ellipse cx="48" cy="56" rx="4.5" ry="6" fill="#1a1a1a" />
+        <ellipse cx="72" cy="56" rx="4.5" ry="6" fill="#1a1a1a" />
+        <path d="M50 72 Q60 80 70 72" stroke="#1a1a1a" stroke-width="2.6" stroke-linecap="round" fill="none" />
+        <path d="M96 78 L114 62" stroke="#e56b8a" stroke-width="3" stroke-linecap="round" />
+        <circle cx="114" cy="60" r="7" stroke="#e56b8a" stroke-width="2.5" fill="#ffe1e8" />
+      </svg>
+      <div class="fighter-name">奶油伯爵</div>
+      <div class="cream-spots" id="earlSpots"></div>
+    </div>
+
+    <!-- ======== 奶油转盘（核心交互物件） ======== -->
+    <div class="wheel-area" id="wheelArea">
+      <div class="wheel-pointer" id="wheelPointer"></div>
+      <div class="wheel" id="wheel">
+        <svg class="wheel-svg" id="wheelSvg" viewBox="0 0 260 260" fill="none"></svg>
+      </div>
+      <div class="wheel-hint" id="wheelHint">点击下方按钮，让转盘转动</div>
+    </div>
+
+    <!-- 右侧奶油滴装饰（不对称构图） -->
+    <div class="deco-drip" aria-hidden="true"></div>
+
+    <!-- ======== 底部：背包道具栏 + 操作按钮 ======== -->
+    <div class="item-bar" id="itemBar">
+      <div class="item-bar-title">背包</div>
+      <div class="item-slots" id="itemSlots"></div>
+    </div>
+
+    <!-- 伯爵行动播报条（底部常驻，分步展示对手操作） -->
+    <div class="earl-broadcast" id="earlBroadcast" hidden>
+      <div class="earl-broadcast-avatar" id="earlBroadcastAvatar"></div>
+      <div class="earl-broadcast-body" id="earlBroadcastBody">
+        <div class="earl-broadcast-text" id="earlBroadcastText"></div>
+      </div>
+    </div>
+
+    <div class="action-bar" id="actionBar">
+      <button class="gc-btn shoot-btn" id="shootOppBtn" type="button">射向对手</button>
+      <button class="gc-btn shoot-btn self-btn" id="shootSelfBtn" type="button">射向自己</button>
+    </div>
+  </div>
+
+  <script src="../../js/common.js"></script>
+  <script src="roulette.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>封印失窃之谜</title>
+  <link rel="stylesheet" href="../../css/common.css">
+  <link rel="stylesheet" href="vn.css">
+</head>
+<body>
+  <!-- 背景氛围层（首页同款：柔光光圈 + 漂浮彩纸） -->
+  <div class="bg-glow" aria-hidden="true">
+    <span class="glow g1"></span>
+    <span class="glow g2"></span>
+    <span class="glow g3"></span>
+  </div>
+  <div class="confetti-layer" aria-hidden="true">
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+  </div>
+
+  <!-- 走廊审讯场景 -->
+  <div class="mystery" id="mystery">
+    <svg class="corridor-floor" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 100 L50 38 L100 100 Z" stroke="#1a1a1a" stroke-width="1.2" fill="#f1ede7" />
+      <path d="M12 100 L50 44 L88 100" stroke="#1a1a1a" stroke-width="1" fill="none" />
+      <path d="M24 100 L50 52 L76 100" stroke="#1a1a1a" stroke-width="1" fill="none" />
+      <path d="M36 100 L50 62 L64 100" stroke="#1a1a1a" stroke-width="1" fill="none" />
+    </svg>
+
+    <div class="corridor" id="corridor">
+      <div class="suspect-col left" id="suspectColLeft"></div>
+      <div class="suspect-col right" id="suspectColRight"></div>
+    </div>
+  </div>
+
+  <!-- 顶部案件栏（进度 + 指认） -->
+  <div class="case-bar" id="caseBar">
+    <div class="case-info">
+      <div class="case-title">第八扇门 · 封印失窃之谜</div>
+      <div class="case-progress">已盘问 <b id="questionedCount">0</b>/8 · 线索 <b id="clueCount">0</b> · 矛盾 <b id="contraCount">0</b></div>
+    </div>
+    <div class="case-actions">
+      <button class="case-btn" id="noteBtn">📓 推理笔记</button>
+      <button class="case-btn obj-btn" id="objBtn">⚡ 异议</button>
+      <button class="accuse-btn" id="accuseBtn">🔍 指认窃贼</button>
+    </div>
+  </div>
+
+  <!-- 线索条 -->
+  <div class="clue-bar" id="clueBar">
+    <span class="clue-label">线索</span>
+    <div class="clue-chips" id="clueChips"></div>
+  </div>
+
+  <!-- 左下角史莱姆美美（提示向导） -->
+  <button class="guide" id="guideBtn" aria-label="美美的提示">
+    <svg viewBox="0 0 100 100" fill="none">
+      <path d="M50 10 C28 10 18 27 18 44 C18 63 31 78 50 78 C69 78 82 63 82 44 C82 27 72 10 50 10 Z"
+            fill="#4a90e233" stroke="#4a90e2" stroke-width="3" stroke-linejoin="round" />
+      <ellipse cx="39" cy="42" rx="4.5" ry="6" fill="#1a1a1a" />
+      <ellipse cx="61" cy="42" rx="4.5" ry="6" fill="#1a1a1a" />
+      <path d="M41 59 Q50 66 59 59" stroke="#1a1a1a" stroke-width="2.6" stroke-linecap="round" fill="none" />
+    </svg>
+  </button>
+
+  <!-- 对话面板 -->
+  <div class="vn-dialogue" id="vnDialogue" style="display:none">
+    <div class="vn-avatar" id="vnAvatar"></div>
+    <div class="vn-box">
+      <div class="vn-name" id="vnName"></div>
+      <div class="vn-meta">
+        <span class="vn-mood" id="vnMood"></span>
+        <span class="vn-trust" id="vnTrust"></span>
+      </div>
+      <div class="vn-text" id="vnText"></div>
+      <div class="vn-questions" id="vnQuestions"></div>
+      <button class="vn-close" id="vnClose">结束盘问 ✕</button>
+    </div>
+  </div>
+
+  <!-- 已破案浮层 -->
+  <div class="solved-mask" id="solvedMask" style="display:none">
+    <div class="solved-card">
+      <div class="solved-title">案件已破 · 封印信物已追回</div>
+      <p class="solved-desc">节拍DJ 归还了第八枚封印信物！回走廊集齐全部封印物后，从最终之门进入生日结局。</p>
+      <button class="gc-btn primary" id="solvedBtn">返回走廊大厅</button>
+    </div>
+  </div>
+
+  <script src="../../js/common.js"></script>
+  <script src="vn.js"></script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>一个为你做的网站</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- ==================== 背景氛围层（最底层，不遮挡任何前景） ==================== -->
+  <!-- 移动柔光光圈 -->
+  <div class="bg-glow" aria-hidden="true">
+    <span class="glow g1"></span>
+    <span class="glow g2"></span>
+    <span class="glow g3"></span>
+  </div>
+
+  <!-- 彩色纸屑（纯CSS，马卡龙色系） -->
+  <div class="confetti-layer" aria-hidden="true">
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+    <span class="c-sq"></span>
+    <span class="c-cir"></span>
+  </div>
+
+  <!-- ==================== 画面主舞台 ==================== -->
+  <div class="stage-wrapper" id="stageWrapper">
+
+    <!-- SVG 角色形象 + 装饰（全代码线条绘制） -->
+    <svg class="main-svg" viewBox="0 0 260 150" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="蓝色小史莱姆">
+
+      <!-- 左侧爱心 -->
+      <g class="heart-entity" id="heartEntity">
+        <path d="M50 74 C50 74 33 61 33 51 C33 42 40 36 47 40 C50 42 50 44 50 44 C50 44 50 42 53 40 C60 36 67 42 67 51 C67 61 50 74 50 74 Z"
+              stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      </g>
+
+      <!-- 史莱姆主体 -->
+      <g class="character-entity" id="characterEntity">
+        <g class="body-sway" id="bodySway">
+          <!-- 蓝色史莱姆身体 -->
+          <circle class="slime-body" id="slimeBody"
+                  cx="125" cy="63" r="32"
+                  fill="#4a90e233" stroke="#4a90e2" stroke-width="2.2" />
+
+          <!-- 头部（五官分层，表情由 CSS 类切换） -->
+          <g class="head-rotate" id="headRotate">
+            <g class="face-features" id="faceFeatures">
+              <path class="eyebrow eyebrow-left" id="eyebrowLeft" d="M109 40 Q115 36 121 40" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" fill="none" />
+              <path class="eyebrow eyebrow-right" id="eyebrowRight" d="M129 40 Q135 36 141 40" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" fill="none" />
+              <ellipse class="eye eye-left" id="eyeLeft" cx="114" cy="51" rx="4.5" ry="5.5" stroke="#1a1a1a" stroke-width="2" fill="none" />
+              <ellipse class="eye eye-right" id="eyeRight" cx="136" cy="51" rx="4.5" ry="5.5" stroke="#1a1a1a" stroke-width="2" fill="none" />
+              <path class="mouth" id="mouth" d="M118 66 Q125 74 132 66" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" fill="none" />
+              <g class="arm arm-left" id="armLeft"><path d="M99 62 Q85 65 78 55" stroke="#4a90e2" stroke-width="2.2" stroke-linecap="round" fill="none" /></g>
+              <g class="arm arm-right" id="armRight"><path d="M151 62 Q165 65 172 55" stroke="#4a90e2" stroke-width="2.2" stroke-linecap="round" fill="none" /></g>
+            </g>
+          </g>
+        </g>
+      </g>
+
+      <!-- 右侧 Hi 字母 -->
+      <g class="hi-entity" id="hiEntity">
+        <path d="M183 40 L183 74 M183 57 L198 57 M198 40 L198 74" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" class="letter-h" />
+        <path d="M210 47 L210 74" stroke="#1a1a1a" stroke-width="2.4" stroke-linecap="round" fill="none" class="letter-i-body" />
+        <circle cx="210" cy="39" r="2.8" stroke="#1a1a1a" stroke-width="2" fill="none" class="letter-i-dot" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- 剧情按钮：台词结束后淡入 -->
+  <div class="button-area" id="buttonArea">
+    <button class="story-button" id="storyButton" disabled>✨ 按下它 ✨</button>
+  </div>
+
+  <p class="home-hint">（建议打开声音体验更佳）</p>
+
+  <!-- 故障漩涡特效层（点击按钮后、转场前闪烁） -->
+  <div class="vortex-fx" id="vortexFx" aria-hidden="true">
+    <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path class="fx-spiral fx-s1" stroke="#9b59b6" stroke-width="2.2" stroke-linecap="round"
+            d="M 100 100 L 100.9 100.3 L 101.7 101.0 L 102.0 102.2 L 101.7 103.5 L 100.8 104.8 L 99.4 105.8 L 97.4 106.3 L 95.2 106.2 L 92.9 105.2 L 90.8 103.3 L 89.3 100.8 L 88.5 97.6 L 88.8 94.0 L 90.2 90.5 L 92.7 87.3 L 96.2 84.8 L 100.6 83.4 L 105.4 83.3 L 110.4 84.6 L 115.0 87.4 L 118.8 91.6 L 121.3 97.0 L 122.3 103.1 L 121.4 109.5 L 118.7 115.7 L 114.2 121.1 L 108.2 125.1 L 101.0 127.4 L 93.1 127.5 L 85.3 125.4 L 78.2 121.1 L 72.4 114.7 L 68.4 106.7 L 66.8 97.7 L 67.8 88.3 L 71.5 79.3 L 77.7 71.5 L 86.1 65.5 L 96.0 62.1 L 106.8 61.5 L 117.6 64.0 L 127.5 69.5 L 135.7 77.7 L 141.4 88.1 L 144.0 100.0 L 143.2 112.4 L 139.0 124.4 L 131.4 134.9 L 121.0 143.1 L 108.5 148.1 L 94.8 149.6 L 81.0 147.1 L 68.1 140.8 L 57.3 131.0 L 49.5 118.4 L 45.4 103.8 L 45.5 88.4 L 49.9 73.4 L 58.5 59.9 L 70.7 49.2 L 85.6 42.1 L 102.1 39.4 L 119.0 41.4 L 135.0 48.1 L 148.7 59.1 L 159.0 73.8 L 164.9 90.9 L 165.8 109.3 L 161.6 127.4 L 152.4 144.0 L 138.8 157.6 L 121.8 167.0 L 102.5 171.3 L 82.5 170.2 L 63.3 163.5 L 46.5 151.6 L 33.5 135.3 L 25.4 115.9 L 22.9 94.6 L 26.5 73.2 L 35.9 53.4 L 50.6 36.8 L 69.6 24.8 L 91.4 18.3 L 114.4 18.2 L 136.9 24.4 L 156.9 36.8 L 173.0 54.4 L 183.7 76.0 L 188.0 100.0" />
+      <path class="fx-spiral fx-s2" stroke="#4a90e2" stroke-width="1.8" stroke-linecap="round"
+            d="M 100 100 L 100.7 100.3 L 101.0 101.2 L 100.7 102.2 L 99.7 103.1 L 98.1 103.4 L 96.2 102.7 L 94.7 101.1 L 93.9 98.7 L 94.3 95.9 L 96.1 93.3 L 99.1 91.5 L 102.9 91.1 L 106.8 92.5 L 109.9 95.6 L 111.7 100.0 L 111.4 105.1 L 108.8 109.8 L 104.3 113.3 L 98.5 114.7 L 92.2 113.5 L 86.8 109.6 L 83.3 103.6 L 82.5 96.3 L 84.9 89.0 L 90.3 83.2 L 97.9 79.9 L 106.5 80.0 L 114.6 83.8 L 120.6 90.8 L 123.3 100.0 L 122.0 109.8 L 116.7 118.5 L 107.9 124.4 L 97.2 126.3 L 86.4 123.6 L 77.3 116.5 L 71.9 106.0 L 71.1 93.9 L 75.5 82.2 L 84.4 73.1 L 96.7 68.3 L 110.1 68.9 L 122.4 75.1 L 131.3 86.1 L 135.0 100.0 L 132.7 114.6 L 124.5 127.2 L 111.5 135.5 L 96.0 137.9 L 80.6 133.7 L 67.9 123.3 L 60.4 108.4 L 59.7 91.4 L 66.0 75.3 L 78.6 63.0 L 95.4 56.7 L 113.7 57.8 L 130.2 66.5 L 141.9 81.3 L 146.7 100.0 L 143.3 119.3 L 132.3 135.8 L 115.1 146.6 L 94.8 149.5 L 74.7 143.8 L 58.5 130.2 L 49.0 110.8 L 48.3 89.0 L 56.6 68.5 L 72.8 52.8 L 94.2 45.1 L 117.3 46.7 L 138.0 57.8 L 152.6 76.6 L 158.3 100.0 L 154.0 124.0 L 140.1 144.5 L 118.7 157.7 L 93.6 161.1 L 68.9 153.9 L 49.0 137.0 L 37.6 113.3 L 36.9 86.6 L 47.1 61.6 L 66.9 42.7 L 93.0 33.5 L 120.9 35.6 L 145.8 49.1 L 163.2 71.8 L 170.0 100.0" />
+    </svg>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
