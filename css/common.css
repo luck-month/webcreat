@@ -464,3 +464,42 @@ body {
   .gc-volume { top: 10px; right: 58px; }
   .gc-vol-pop { top: 58px; right: 10px; }
 }
+
+/* ---------- 通用蓄力摇杆 ---------- */
+.gc-stick {
+  position: relative;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: auto;
+}
+.gc-stick-base {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+}
+.gc-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  background: rgba(255, 214, 106, 0.92);
+  box-shadow: 1px 2px 0 rgba(26, 26, 26, 0.18);
+}
+.gc-stick-charge {
+  position: absolute;
+  inset: -4px;
+  border: 3px solid rgba(74, 144, 226, 0.65);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: scale(var(--gc-stick-charge, 0));
+  transform-origin: 50% 50%;
+  opacity: 0.9;
+}

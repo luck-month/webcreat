@@ -287,7 +287,7 @@
 
   // 输入
   const keys = {};
-  const joy = { active: false, dx: 0, dy: 0, id: null };
+  const joy = { active: false, dx: 0, dy: 0, mag: 0, id: null };
   const mouse = { x: 0, y: 0, active: false };
 
   /* ---------------- 画布与输入 ---------------- */
@@ -313,6 +313,7 @@
 
     const joyEl = document.getElementById('joystick');
     const knob = document.getElementById('joyKnob');
+    const meter = document.getElementById('joyCharge');
     const isTouch = ('ontouchstart' in window);
     if (isTouch) joyEl.style.display = 'block';
 
@@ -330,8 +331,10 @@
       if (e.pointerId !== joy.id) return;
       joy.active = false;
       joy.dx = 0; joy.dy = 0;
+      joy.mag = 0;
       joy.id = null;
       knob.style.transform = 'translate(-50%, -50%)';
+      if (meter) meter.style.setProperty('--gc-stick-charge', '0');
     };
     joyEl.addEventListener('pointerup', endJoy);
     joyEl.addEventListener('pointercancel', endJoy);
@@ -349,6 +352,8 @@
     knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
     joy.dx = dx / max;
     joy.dy = dy / max;
+    joy.mag = Math.min(1, Math.hypot(joy.dx, joy.dy));
+    if (meter) meter.style.setProperty('--gc-stick-charge', String(joy.mag));
   }
 
   /* 当前发射方向：摇杆优先 > 鼠标 > 保留上次方向 */

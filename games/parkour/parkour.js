@@ -531,6 +531,7 @@
     let mx = 0;
     if (keys['KeyA'] || keys['ArrowLeft'] || stick.x < -0.15) mx -= 1;
     if (keys['KeyD'] || keys['ArrowRight'] || stick.x > 0.15) mx += 1;
+    if (stick.active) mx = stick.x;
     return mx;
   }
 
@@ -2347,6 +2348,30 @@
     });
   }
 
+  function bindChargeStick() {
+    const joy = document.getElementById('joystick');
+    const knob = document.getElementById('joyKnob');
+    const meter = document.getElementById('joyCharge');
+    if (!joy || !knob) return;
+    GC.createChargeStick({
+      root: joy,
+      knob: knob,
+      meter: meter,
+      onChange: function (s) {
+        stick.x = s.x * s.mag;
+        stick.y = s.y * s.mag;
+        stick.mag = s.mag;
+        stick.active = s.active;
+      },
+      onEnd: function () {
+        stick.x = 0;
+        stick.y = 0;
+        stick.mag = 0;
+        stick.active = false;
+      }
+    });
+  }
+
   function bindBtn(id, action) {
     const el = document.getElementById(id);
     if (!el) return;
@@ -2367,7 +2392,7 @@
   function bindTouch() {
     if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return;
     document.getElementById('touchControls').style.display = 'flex';
-      bindJoystick();
+      bindChargeStick();
       bindBtn('tcJump', 'jump');
       bindBtn('tcBubble', 'bubble');
   }

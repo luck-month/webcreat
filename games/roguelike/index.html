@@ -45,24 +45,19 @@
   <!-- 移动端虚拟按键（触屏设备显示） -->
   <div class="rog-touch" id="touchPad">
     <div class="touch-cluster touch-move">
-      <div class="t-grid">
-        <span></span>
-        <button class="t-btn" data-code="KeyW" aria-label="上">▲</button>
-        <span></span>
-        <button class="t-btn" data-code="KeyA" aria-label="左">◀</button>
-        <button class="t-btn" data-code="KeyS" aria-label="下">▼</button>
-        <button class="t-btn" data-code="KeyD" aria-label="右">▶</button>
+      <div class="gc-stick rog-stick" id="moveStick">
+        <div class="gc-stick-base"></div>
+        <div class="gc-stick-charge" id="moveCharge"></div>
+        <div class="gc-stick-knob" id="moveKnob"></div>
       </div>
     </div>
     <div class="touch-cluster touch-fire">
-      <div class="t-grid">
-        <span></span>
-        <button class="t-btn" data-code="ArrowUp" aria-label="上射击">▲</button>
-        <span></span>
-        <button class="t-btn" data-code="ArrowLeft" aria-label="左射击">◀</button>
-        <button class="t-btn" data-code="ArrowDown" aria-label="下射击">▼</button>
-        <button class="t-btn" data-code="ArrowRight" aria-label="右射击">▶</button>
+      <div class="gc-stick rog-stick" id="aimStick">
+        <div class="gc-stick-base"></div>
+        <div class="gc-stick-charge" id="aimCharge"></div>
+        <div class="gc-stick-knob" id="aimKnob"></div>
       </div>
+      <button class="t-btn pickup-btn" id="pickupBtn">拾取</button>
     </div>
   </div>
 

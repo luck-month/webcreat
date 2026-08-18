@@ -124,6 +124,30 @@
     }
     .start-btn { font-size: 18px; padding: 10px 36px; letter-spacing: 4px; }
 
+    #mobileLaneControls {
+      position: fixed;
+      left: 50%;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: none;
+      gap: 12px;
+      z-index: 94;
+    }
+    body.rhythm-touch #mobileLaneControls { display: flex; }
+    #mobileLaneControls button {
+      width: 64px;
+      height: 64px;
+      border: 2px solid #1a1a1a;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.9);
+      font-size: 24px;
+      font-weight: 800;
+      color: #1a1a1a;
+      touch-action: none;
+      user-select: none;
+      box-shadow: 1px 2px 0 rgba(26, 26, 26, 0.18);
+    }
+
     @media (max-width: 560px) {
       .dj-wrap { right: 6px; top: 96px; }
       .dj-svg { width: 74px; }
@@ -243,7 +267,7 @@ const CONFIG = {
 const CONFIG_EXT = {
   bgmSrc: '../../assets/audio/canon-in-d.mp3',
   npcLineMs: 2500,
-  npcIntro: ['欢迎来到节奏派对！', '想拿到音符碎片？那就跟上我的节拍！', '用A/D键切换轨道，踩中相同颜色的色块就行啦'],
+  npcIntro: ['欢迎来到节奏派对！', '想拿到音符碎片？那就跟上我的节拍！', '电脑用A/D或左右键，手机直接左右滑动切换轨道'],
   npcWin: ['不错不错，节奏感很棒！', '这枚音符碎片归你了，继续加油～'],
   npcFail: ['节奏乱了哦，再来一次吧！']
 };
@@ -916,6 +940,51 @@ canvas.style.left = '0';
 canvas.style.touchAction = 'none';
 document.body.appendChild(canvas);
 const ctx = canvas.getContext('2d');
+
+/* ================= 移动端触控：页面滑动 + 左右按钮 ================= */
+const useMobileLaneControls =
+  (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+  (navigator.maxTouchPoints || 0) > 0 ||
+  ('ontouchstart' in window);
+if (useMobileLaneControls) document.body.classList.add('rhythm-touch');
+
+let laneSwipeId = null;
+let laneSwipeX = 0;
+let laneSwipeY = 0;
+function laneInputActive() {
+  return roundActive && !winning && !dying;
+}
+canvas.addEventListener('pointerdown', function (e) {
+  if (e.pointerType === 'mouse') { laneSwipeId = null; return; }
+  laneSwipeId = e.pointerId;
+  laneSwipeX = e.clientX;
+  laneSwipeY = e.clientY;
+});
+canvas.addEventListener('pointermove', function (e) {
+  if (e.pointerId !== laneSwipeId || !laneInputActive()) return;
+  const dx = e.clientX - laneSwipeX;
+  const dy = e.clientY - laneSwipeY;
+  if (Math.abs(dx) <= Math.abs(dy) || Math.abs(dx) < 24) return;
+  e.preventDefault();
+  moveLane(dx > 0 ? 1 : -1);
+  laneSwipeX = e.clientX;
+  laneSwipeY = e.clientY;
+});
+function resetLaneSwipe() {
+  laneSwipeId = null;
+}
+canvas.addEventListener('pointerup', resetLaneSwipe);
+canvas.addEventListener('pointercancel', resetLaneSwipe);
+
+const mobileLaneButtons = document.querySelectorAll('#mobileLaneControls button');
+mobileLaneButtons.forEach(function (btn) {
+  const dir = parseInt(btn.getAttribute('data-dir'), 10);
+  btn.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (laneInputActive()) moveLane(dir);
+  });
+});
+
 let W = 0, H = 0, DPR = 1;
 const CAM = {
   eye: [0, 3, 10], target: [0, 0, -10],
@@ -1916,5 +1985,11 @@ setTimeout(detectBeats, 0);   // 后台节拍检测，不阻塞 UI
 animate();
 
   </script>
+
+  <!-- 移动端轨道切换按钮 -->
+  <div id="mobileLaneControls" aria-label="移动端轨道切换">
+    <button type="button" data-dir="-1" aria-label="向左切换">◀</button>
+    <button type="button" data-dir="1" aria-label="向右切换">▶</button>
+  </div>
 </body>
 </html>

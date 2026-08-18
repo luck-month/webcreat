@@ -183,11 +183,13 @@ html, body { height: 100%; overflow: hidden; }
 }
 body.touch-mode .rog-touch { display: flex; }
 .touch-cluster { pointer-events: auto; }
-.t-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 52px);
-  grid-template-rows: repeat(3, 52px);
-  gap: 6px;
+.rog-stick { width: 112px; height: 112px; }
+.touch-fire { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pickup-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  font-size: 0.86rem;
 }
 .t-btn {
   border: 1.5px solid #1a1a1a;
@@ -245,5 +247,5 @@ body.touch-mode .rog-touch { display: flex; }
   .rog-hud { right: 10px; top: 60px; gap: 4px; }
   .hud-block { padding: 4px 8px; font-size: 0.78rem; }
   .hud-block.small { font-size: 0.7rem; }
-  .t-grid { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); }
+  .rog-stick { width: 96px; height: 96px; }
 }

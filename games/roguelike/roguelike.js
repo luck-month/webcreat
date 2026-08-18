@@ -544,6 +544,8 @@
   let W = 0, H = 0;
   let scale = 1, offX = 0, offY = 0;
   let keys = {};
+  const moveJoy = { x: 0, y: 0, mag: 0, active: false };
+  const aimJoy = { x: 0, y: 0, mag: 0, active: false };
   let lastT = 0;
   let running = false;
   let state = null;
@@ -3588,13 +3590,19 @@
 
     // WASD 移动 + 受击击退位移 + 边界钳制（不可穿墙）
     let mx = 0, my = 0;
-    if (keys['KeyW']) my -= 1;
-    if (keys['KeyS']) my += 1;
-    if (keys['KeyA']) mx -= 1;
-    if (keys['KeyD']) mx += 1;
+    if (moveJoy.active && moveJoy.mag > 0) {
+      mx = moveJoy.x;
+      my = moveJoy.y;
+    } else {
+      if (keys['KeyW']) my -= 1;
+      if (keys['KeyS']) my += 1;
+      if (keys['KeyA']) mx -= 1;
+      if (keys['KeyD']) mx += 1;
+    }
+    const moveMag = moveJoy.active ? Math.max(0.18, moveJoy.mag) : 1;
     const ml = Math.hypot(mx, my) || 1;
-    const stepX = (mx / ml) * CONFIG.PLAYER.speed * speedMul * dt + (state.knockX || 0) * dt;
-    const stepY = (my / ml) * CONFIG.PLAYER.speed * speedMul * dt + (state.knockY || 0) * dt;
+    const stepX = (mx / ml) * CONFIG.PLAYER.speed * speedMul * moveMag * dt + (state.knockX || 0) * dt;
+    const stepY = (my / ml) * CONFIG.PLAYER.speed * speedMul * moveMag * dt + (state.knockY || 0) * dt;
     const pr = CONFIG.PLAYER.r;
     const obsX = ObstacleSystem.collides(room, p.x + stepX, p.y, pr);
     if (!obsX && !collidesMonster(room, p.x + stepX, p.y, pr)) {
@@ -5443,26 +5451,81 @@
     const touchPoints = window.navigator && (window.navigator.maxTouchPoints || 0) > 0;
     if (!coarse && !touchPoints && W > 560) return;
     document.body.classList.add('touch-mode');
-    const btns = touchPad.querySelectorAll ?
-      Array.prototype.slice.call(touchPad.querySelectorAll('.t-btn')) : [];
-    btns.forEach(function (btn) {
-      const code = btn.getAttribute('data-code');
-      if (!code) return;
-      const press = function (e) {
+
+    const moveStick = document.getElementById('moveStick');
+    const moveKnob = document.getElementById('moveKnob');
+    const moveCharge = document.getElementById('moveCharge');
+    const aimStick = document.getElementById('aimStick');
+    const aimKnob = document.getElementById('aimKnob');
+    const aimCharge = document.getElementById('aimCharge');
+    const pickupBtn = document.getElementById('pickupBtn');
+
+    if (moveStick && moveKnob) {
+      GC.createChargeStick({
+        root: moveStick,
+        knob: moveKnob,
+        meter: moveCharge,
+        onChange: function (s) {
+          moveJoy.x = s.x * s.mag;
+          moveJoy.y = s.y * s.mag;
+          moveJoy.mag = s.mag;
+          moveJoy.active = s.active;
+        },
+        onEnd: function () {
+          moveJoy.x = 0;
+          moveJoy.y = 0;
+          moveJoy.mag = 0;
+          moveJoy.active = false;
+        }
+      });
+    }
+
+    let aimCode = null;
+    if (aimStick && aimKnob) {
+      GC.createChargeStick({
+        root: aimStick,
+        knob: aimKnob,
+        meter: aimCharge,
+        snap: true,
+        minMag: 0.16,
+        onChange: function (s) {
+          aimJoy.x = s.x;
+          aimJoy.y = s.y;
+          aimJoy.mag = s.mag;
+          aimJoy.active = s.active;
+          if (!s.active) {
+            if (aimCode) { handleKey(aimCode, false); aimCode = null; }
+            return;
+          }
+          let next = null;
+          if (s.y < -0.5) next = 'ArrowUp';
+          else if (s.y > 0.5) next = 'ArrowDown';
+          else if (s.x < -0.5) next = 'ArrowLeft';
+          else if (s.x > 0.5) next = 'ArrowRight';
+          if (next !== aimCode) {
+            if (aimCode) handleKey(aimCode, false);
+            aimCode = next;
+            if (aimCode) handleKey(aimCode, true);
+          }
+        },
+        onEnd: function () {
+          aimJoy.x = 0;
+          aimJoy.y = 0;
+          aimJoy.mag = 0;
+          aimJoy.active = false;
+          if (aimCode) { handleKey(aimCode, false); aimCode = null; }
+        }
+      });
+    }
+
+    if (pickupBtn) {
+      const pickup = function (e) {
         e.preventDefault();
-        handleKey(code, true);
+        if (state) tryPickupItem();
       };
-      const release = function (e) {
-        e.preventDefault();
-        handleKey(code, false);
-      };
-      btn.addEventListener('pointerdown', press);
-      btn.addEventListener('pointerup', release);
-      btn.addEventListener('pointercancel', release);
-      btn.addEventListener('pointerleave', release);
-      btn.addEventListener('touchstart', press, { passive: false });
-      btn.addEventListener('touchend', release, { passive: false });
-    });
+      pickupBtn.addEventListener('pointerdown', pickup);
+      pickupBtn.addEventListener('touchstart', pickup, { passive: false });
+    }
   }
 
   /* ================= 主循环 ================= */

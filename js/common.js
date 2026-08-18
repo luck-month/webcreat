@@ -946,6 +946,154 @@
     return { musicBtn: musicBtn, backBtn: backBtn };
   }
 
+  /* ================= 通用蓄力摇杆：带力度/方向，兼容 Pointer 与旧触摸 ================= */
+  function createChargeStick(opts) {
+    opts = opts || {};
+    const root = opts.root;
+    const knob = opts.knob;
+    const meter = opts.meter;
+    if (!root) return null;
+
+    const minMag = typeof opts.minMag === 'number' ? opts.minMag : 0.08;
+    const snap = !!opts.snap;
+    const radiusFn = opts.radius
+      ? function () { return Math.max(1, opts.radius); }
+      : function () {
+          const r = root.getBoundingClientRect();
+          return Math.max(1, Math.min(r.width, r.height) / 2);
+        };
+
+    let enabled = true;
+    let active = false;
+    let pid = null;
+    const state = { x: 0, y: 0, mag: 0, active: false };
+
+    function resetState() {
+      state.x = 0;
+      state.y = 0;
+      state.mag = 0;
+      state.active = false;
+    }
+
+    function snapDir(x, y) {
+      if (!snap) return { x: x, y: y };
+      const a = Math.atan2(y, x);
+      const dirs = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+      let best = dirs[0];
+      let bestD = Infinity;
+      for (let i = 0; i < dirs.length; i++) {
+        let d = Math.abs(a - dirs[i]);
+        if (d > Math.PI) d = Math.PI * 2 - d;
+        if (d < bestD) { bestD = d; best = dirs[i]; }
+      }
+      return { x: Math.cos(best), y: Math.sin(best) };
+    }
+
+    function setVisual(x, y, mag) {
+      if (knob) {
+        const rr = radiusFn();
+        const nx = x * rr * mag;
+        const ny = y * rr * mag;
+        knob.style.transform = 'translate(-50%, -50%) translate(' + nx + 'px,' + ny + 'px)';
+      }
+      if (meter) {
+        meter.style.setProperty('--gc-stick-charge', String(mag || 0));
+      }
+    }
+
+    function updateFromClient(clientX, clientY) {
+      const r = root.getBoundingClientRect();
+      const rr = radiusFn();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      const d = Math.hypot(dx, dy) || 1;
+      const mag = Math.min(1, d / rr);
+      const dir = snapDir(dx / d, dy / d);
+      state.x = dir.x;
+      state.y = dir.y;
+      state.mag = mag;
+      state.active = mag >= minMag;
+      setVisual(dir.x, dir.y, mag);
+      if (opts.onChange) opts.onChange(state);
+    }
+
+    function start(e) {
+      if (!enabled) return;
+      e.preventDefault();
+      active = true;
+      pid = e.pointerId != null ? e.pointerId : null;
+      if (root.setPointerCapture && e.pointerId != null) {
+        try { root.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      const cx = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
+      updateFromClient(cx, cy);
+    }
+
+    function move(e) {
+      if (!active) return;
+      if (pid != null && e.pointerId != null && e.pointerId !== pid) return;
+      e.preventDefault();
+      const cx = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
+      updateFromClient(cx, cy);
+    }
+
+    function end(e) {
+      if (!active) return;
+      if (pid != null && e.pointerId != null && e.pointerId !== pid) return;
+      e.preventDefault();
+      active = false;
+      pid = null;
+      resetState();
+      setVisual(0, 0, 0);
+      if (opts.onChange) opts.onChange(state);
+      if (opts.onEnd) opts.onEnd(state);
+    }
+
+    function cancel(e) {
+      end(e);
+    }
+
+    const usePointer = typeof window.PointerEvent !== 'undefined';
+    if (usePointer) {
+      root.addEventListener('pointerdown', start);
+      root.addEventListener('pointermove', move);
+      root.addEventListener('pointerup', end);
+      root.addEventListener('pointercancel', cancel);
+    } else {
+      root.addEventListener('touchstart', start, { passive: false });
+      root.addEventListener('touchmove', move, { passive: false });
+      root.addEventListener('touchend', end, { passive: false });
+      root.addEventListener('touchcancel', cancel, { passive: false });
+    }
+
+    return {
+      getState: function () { return Object.assign({}, state); },
+      setEnabled: function (v) {
+        enabled = !!v;
+        if (!enabled) {
+          active = false;
+          pid = null;
+          resetState();
+          setVisual(0, 0, 0);
+        }
+      },
+      destroy: function () {
+        root.removeEventListener('pointerdown', start);
+        root.removeEventListener('pointermove', move);
+        root.removeEventListener('pointerup', end);
+        root.removeEventListener('pointercancel', cancel);
+        root.removeEventListener('touchstart', start);
+        root.removeEventListener('touchmove', move);
+        root.removeEventListener('touchend', end);
+        root.removeEventListener('touchcancel', cancel);
+      }
+    };
+  }
+
   /* ================= 导出 ================= */
   window.GameCommon = {
     // 碎片
@@ -977,6 +1125,7 @@
     getStoryProgress: getStoryProgress,
     setStoryProgress: setStoryProgress,
     resetAllProgress: resetAllProgress,
+    createChargeStick: createChargeStick,
     // 皮肤
     getSkins: getSkins,
     hasSkin: hasSkin,

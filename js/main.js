@@ -79,6 +79,14 @@
   function init() {
     GC.initPage({ back: false }); // 首页不需要返回按钮，注入音乐开关
 
+    // 全局续玩：已进入过大厅或已经获得碎片时，直接回大厅，不再重复播放开场。
+    const progress = GC.getStoryProgress ? GC.getStoryProgress() : {};
+    const fragments = GC.getAllFragments ? GC.getAllFragments() : [];
+    if (progress.hallIntro || fragments.length > 0) {
+      GC.goToPage('hall.html', false);
+      return;
+    }
+
     // 史莱姆从下方滑入
     characterEntity.classList.add('enter');
 
